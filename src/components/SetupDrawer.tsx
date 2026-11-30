@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles, KeyRound, Loader2, Check } from 'lucide-react';
+import { keyStore, validateKey } from '../ai/openaiClient';
+import type { Backend } from '../hooks/useBackend';
 import type { LangCode, Preferences } from '../lib/types';
 import { CUSTOM_SCENARIO_ID, LANGUAGES, LEVELS, SCENARIOS, VIBES } from '../lib/catalog';
 import { Drawer } from './Drawer';
@@ -11,9 +13,11 @@ interface Props {
   onClose: () => void;
   onStart: () => void;
   inSession: boolean;
+  backend: Backend | null;
+  onKeyChange: () => void;
 }
 
-export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession }: Props) {
+export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession, backend, onKeyChange }: Props) {
   const initialTab = SCENARIOS.find((s) => s.id === prefs.scenarioId)?.category === 'practical' ? 'practical' : 'playful';
   const [tab, setTab] = useState<'practical' | 'playful'>(initialTab);
   const sameLang = prefs.targetLang === prefs.nativeLang;
@@ -133,6 +137,8 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
           </div>
         </section>
 
+        <AiEngine backend={backend} onKeyChange={onKeyChange} />
+
         <section>
           <h3 className="eyebrow mb-3">Extras</h3>
           <Toggle
@@ -178,5 +184,95 @@ export function Toggle({ label, hint, checked, onChange }: { label: string; hint
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`} />
       </button>
     </label>
+  );
+}
+
+function AiEngine({ backend, onKeyChange }: { backend: Backend | null; onKeyChange: () => void }) {
+  const [draft, setDraft] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const saved = keyStore.get();
+
+  const save = async () => {
+    setChecking(true);
+    setErr(null);
+    const res = await validateKey(draft);
+    setChecking(false);
+    if (!res.ok) return setErr(res.error);
+    keyStore.set(draft);
+    setDraft('');
+    onKeyChange();
+  };
+
+  return (
+    <section>
+      <h3 className="eyebrow mb-3 flex items-center gap-1.5">
+        <KeyRound size={12} /> AI engine
+      </h3>
+      <div className="rounded-xl border hairline p-4 space-y-3">
+        {saved ? (
+          <div className="flex items-center gap-3">
+            <Check size={16} className="text-sage-500 shrink-0" />
+            <div className="flex-1 text-sm">
+              <div className="font-medium">Full AI is on</div>
+              <div className="text-xs text-muted">Using your OpenAI key ••••{saved.slice(-4)}</div>
+            </div>
+            <button
+              className="text-xs text-muted hover:text-coral-400"
+              onClick={() => {
+                keyStore.clear();
+                onKeyChange();
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ) : backend === 'server' ? (
+          <p className="text-sm">
+            <span className="font-medium">Full AI is on</span> <span className="text-muted">via this server’s OpenAI key.</span>
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-muted leading-relaxed">
+              You’re on the free <span className="text-[rgb(var(--fg))] font-medium">offline demo</span> (canned replies). Paste an OpenAI API key for real,
+              unscripted AI conversations, natural voices and smarter corrections.
+            </p>
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (draft.trim()) void save();
+              }}
+            >
+              <input
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                className="field font-mono text-xs"
+                placeholder="sk-…"
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  setErr(null);
+                }}
+                aria-label="OpenAI API key"
+              />
+              <button className="btn-primary h-11 shrink-0" disabled={!draft.trim() || checking}>
+                {checking ? <Loader2 size={14} className="animate-spin" /> : 'Save'}
+              </button>
+            </form>
+            {err && <p className="text-xs text-coral-400">{err}</p>}
+          </>
+        )}
+        <p className="text-[11px] text-muted leading-relaxed">
+          Your key is stored only in this browser and sent directly to OpenAI — never to us. OpenAI bills usage to your account (a typical 10-minute
+          session costs a few cents). Get a key at{' '}
+          <a className="underline" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">
+            platform.openai.com/api-keys
+          </a>
+          .
+        </p>
+      </div>
+    </section>
   );
 }

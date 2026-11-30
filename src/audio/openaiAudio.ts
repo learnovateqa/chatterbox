@@ -1,6 +1,7 @@
 import { AudioError, type ListenOptions, type SpeechInput, type SpeechInputHandlers, type SpeechOutput } from './types';
 import { MicMeter } from './micMeter';
 import { WebSpeechOutput } from './webSpeech';
+import { speech, transcribe } from '../ai/openaiClient';
 
 const SPEECH_THRESHOLD = 0.06;
 
@@ -53,14 +54,8 @@ export class WhisperInput implements SpeechInput {
     this.emit = false;
     if (!this.speechAt) return this.h.onFinal('', 0);
     try {
-      const r = await fetch(`/api/transcribe?lang=${encodeURIComponent(lang.split('-')[0])}`, {
-        method: 'POST',
-        headers: { 'Content-Type': type.split(';')[0] },
-        body: new Blob(this.chunks, { type }),
-      });
-      if (!r.ok) throw new Error(String(r.status));
-      const { text } = (await r.json()) as { text: string };
-      this.h.onFinal((text ?? '').trim(), spokenMs);
+      const text = await transcribe(new Blob(this.chunks, { type }), lang.split('-')[0]);
+      this.h.onFinal(text.trim(), spokenMs);
     } catch {
       this.h.onError(new AudioError('network', 'Transcription failed. Check your connection or API key.'));
     }
@@ -95,14 +90,7 @@ export class OpenAITTSOutput implements SpeechOutput {
     this.cancel();
     this.abort = new AbortController();
     try {
-      const r = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-        signal: this.abort.signal,
-      });
-      if (!r.ok) throw new Error(String(r.status));
-      const url = URL.createObjectURL(await r.blob());
+      const url = URL.createObjectURL(await speech(text, this.abort.signal));
       const audio = new Audio(url);
       audio.playbackRate = rate; // preservesPitch is on by default
       this.audio = audio;

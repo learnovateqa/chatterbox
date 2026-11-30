@@ -19,6 +19,10 @@ It works without any setup. With no API key, Chatterbox uses:
 
 ### Full AI mode (OpenAI)
 
+**Easiest, which also works on GitHub Pages:** open **Settings → AI engine** in the app and paste your OpenAI API key. The key is stored only in your browser's `localStorage`, and the browser sends requests straight to `api.openai.com`. OpenAI bills usage to your account.
+
+**Or run it with a server-side key:**
+
 ```bash
 cp .env.example .env   # then set OPENAI_API_KEY=sk-...
 npm run dev            # or: npm run build && npm run preview

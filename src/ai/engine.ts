@@ -3,6 +3,8 @@ import { langName, resolveScenario, VIBES } from '../lib/catalog';
 import type { ChatLine, PromptContext } from './prompts';
 import { BANKS } from './offlineBank';
 import { computeStats, tokenize } from '../lib/stats';
+import { aiTask } from './openaiClient';
+import type { AiTask } from './prompts';
 
 export interface ConversationEngine {
   readonly kind: 'openai' | 'offline';
@@ -34,14 +36,8 @@ export class RemoteEngine implements ConversationEngine {
   readonly kind = 'openai' as const;
   constructor(private prefs: Preferences) {}
 
-  private async call<T>(task: string, history: Message[], extra?: string): Promise<T> {
-    const r = await fetch('/api/ai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task, ctx: promptContext(this.prefs), transcript: toLines(history), extra }),
-    });
-    if (!r.ok) throw new Error(`AI request failed (${r.status})`);
-    return (await r.json()) as T;
+  private call<T>(task: AiTask, history: Message[], extra?: string): Promise<T> {
+    return aiTask<T>(task, promptContext(this.prefs), toLines(history), extra);
   }
 
   async turn(history: Message[]): Promise<TurnResult> {

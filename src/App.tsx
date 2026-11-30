@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Moon, SlidersHorizontal, Sun, Cpu, Globe } from '
 import type { Flashcard, Preferences, Recap, SessionRecord } from './lib/types';
 import { DEFAULT_PREFS, storage, uid } from './lib/storage';
 import { langName, LEVELS, resolveScenario, SCENARIOS, VIBES } from './lib/catalog';
-import { useBackend } from './hooks/useBackend';
+import { useBackend, type Backend } from './hooks/useBackend';
 import { useStudio } from './hooks/useStudio';
 import { Logo } from './components/Logo';
 import { SetupDrawer } from './components/SetupDrawer';
@@ -26,8 +26,9 @@ export default function App() {
   const [recap, setRecap] = useState<{ recap: Recap; title: string; fromHistory?: boolean } | null>(null);
   const [startedAt, setStartedAt] = useState(0);
 
-  const openai = useBackend();
-  const studio = useStudio(prefs, openai === true);
+  const [keyVersion, setKeyVersion] = useState(0);
+  const backend = useBackend(keyVersion);
+  const studio = useStudio(prefs, backend === 'byok' || backend === 'server');
   const scenario = useMemo(() => resolveScenario(prefs.scenarioId, prefs.customScenario), [prefs.scenarioId, prefs.customScenario]);
 
   useEffect(() => {
@@ -99,7 +100,7 @@ export default function App() {
           <button onClick={() => !studio.started && setSetupOpen(false)} className="mr-auto" aria-label="Chatterbox home">
             <Logo live={studio.orb === 'speaking' || studio.orb === 'listening'} />
           </button>
-          <EngineBadge openai={openai} />
+          <EngineBadge backend={backend} onClick={() => setSetupOpen(true)} />
           <button className="btn-ghost h-9 w-9 px-0" onClick={() => setLibraryOpen(true)} aria-label="Library: flashcards & history" title="Library">
             <BookOpen size={16} />
           </button>
@@ -141,7 +142,7 @@ export default function App() {
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-3 animate-fade-up" style={{ animationDelay: '.14s' }}>
-              <button className="btn-primary h-12 px-6 text-base" onClick={begin} disabled={openai === null}>
+              <button className="btn-primary h-12 px-6 text-base" onClick={begin} disabled={backend === null}>
                 Start talking <ArrowRight size={18} />
               </button>
               <button className="btn-ghost h-12 px-5" onClick={() => setSetupOpen(true)}>
@@ -191,6 +192,8 @@ export default function App() {
         onClose={() => setSetupOpen(false)}
         onStart={begin}
         inSession={studio.started}
+        backend={backend}
+        onKeyChange={() => setKeyVersion((v) => v + 1)}
       />
       <LibraryDrawer
         open={libraryOpen}
@@ -230,15 +233,17 @@ function SetupTile({ label, value, sub, onClick }: { label: string; value: strin
   );
 }
 
-function EngineBadge({ openai }: { openai: boolean | null }) {
-  if (openai === null) return null;
+function EngineBadge({ backend, onClick }: { backend: Backend | null; onClick: () => void }) {
+  if (backend === null) return null;
+  const ai = backend !== 'offline';
   return (
-    <span
-      className="hidden sm:inline-flex items-center gap-1.5 mr-1 text-[11px] text-muted rounded-full border hairline px-2.5 h-7"
-      title={openai ? 'OpenAI chat, Whisper and TTS via your local server' : 'Browser speech + built-in offline demo brain. Add OPENAI_API_KEY for full AI conversations.'}
+    <button
+      onClick={onClick}
+      className="hidden sm:inline-flex items-center gap-1.5 mr-1 text-[11px] text-muted rounded-full border hairline px-2.5 h-7 hover:text-[rgb(var(--fg))] transition"
+      title={ai ? 'Full AI: OpenAI chat, Whisper and voice' : 'Canned demo replies. Add your OpenAI key in Settings for real AI conversations.'}
     >
-      {openai ? <Cpu size={12} /> : <Globe size={12} />}
-      {openai ? 'OpenAI engine' : 'Offline demo'}
-    </span>
+      {ai ? <Cpu size={12} /> : <Globe size={12} />}
+      {ai ? 'AI engine on' : 'Offline demo · add AI'}
+    </button>
   );
 }
