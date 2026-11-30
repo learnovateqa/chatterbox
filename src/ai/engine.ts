@@ -1,0 +1,177 @@
+import type { Correction, Hint, Message, Preferences, Recap, TurnResult, VocabUpgrade } from '../lib/types';
+import { langName, resolveScenario, VIBES } from '../lib/catalog';
+import type { ChatLine, PromptContext } from './prompts';
+import { BANKS } from './offlineBank';
+import { computeStats, tokenize } from '../lib/stats';
+
+export interface ConversationEngine {
+  readonly kind: 'openai' | 'offline';
+  turn(history: Message[]): Promise<TurnResult>;
+  curveball(history: Message[], event: string): Promise<TurnResult>;
+  hints(history: Message[]): Promise<Hint[]>;
+  recap(history: Message[]): Promise<Recap>;
+}
+
+export function promptContext(p: Preferences): PromptContext {
+  const vibe = VIBES.find((v) => v.id === p.vibe) ?? VIBES[0];
+  const sc = resolveScenario(p.scenarioId, p.customScenario);
+  return {
+    targetLanguage: langName(p.targetLang),
+    nativeLanguage: langName(p.nativeLang),
+    level: p.level,
+    vibeName: vibe.name,
+    vibePersona: vibe.persona,
+    scenario: `${sc.title}. ${sc.setup}`,
+  };
+}
+
+const toLines = (h: Message[]): ChatLine[] => h.map((m) => ({ role: m.role, text: m.text }));
+
+/* ------------------------------------------------------------------ */
+/* OpenAI-backed engine (via the local /api proxy)                     */
+/* ------------------------------------------------------------------ */
+export class RemoteEngine implements ConversationEngine {
+  readonly kind = 'openai' as const;
+  constructor(private prefs: Preferences) {}
+
+  private async call<T>(task: string, history: Message[], extra?: string): Promise<T> {
+    const r = await fetch('/api/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task, ctx: promptContext(this.prefs), transcript: toLines(history), extra }),
+    });
+    if (!r.ok) throw new Error(`AI request failed (${r.status})`);
+    return (await r.json()) as T;
+  }
+
+  async turn(history: Message[]): Promise<TurnResult> {
+    const r = await this.call<TurnResult>('turn', history);
+    return { reply: String(r.reply ?? '…'), translation: r.translation, correction: validCorrection(r.correction) };
+  }
+  async curveball(history: Message[], event: string): Promise<TurnResult> {
+    const r = await this.call<TurnResult>('curveball', history, event);
+    return { reply: String(r.reply ?? '…'), translation: r.translation, correction: null };
+  }
+  async hints(history: Message[]): Promise<Hint[]> {
+    const r = await this.call<{ hints: Hint[] }>('hints', history);
+    return (r.hints ?? []).slice(0, 3);
+  }
+  async recap(history: Message[]): Promise<Recap> {
+    const stats = computeStats(history);
+    const r = await this.call<Partial<Recap>>('recap', history);
+    return {
+      ...stats,
+      bestLine: r.bestLine?.quote ? r.bestLine : stats.turns ? heuristicBest(history) : null,
+      upgrades: (r.upgrades ?? []).filter((u) => u?.try).slice(0, 3),
+      focus: r.focus?.pattern ? r.focus : null,
+    };
+  }
+}
+
+function validCorrection(c: unknown): Correction | null {
+  if (!c || typeof c !== 'object') return null;
+  const o = c as Correction;
+  if (!o.original || !o.upgrade || o.original.trim().toLowerCase() === o.upgrade.trim().toLowerCase()) return null;
+  return { original: o.original, upgrade: o.upgrade, explanation: o.explanation ?? '' };
+}
+
+/* ------------------------------------------------------------------ */
+/* Offline demo engine — zero config, runs entirely in the browser.    */
+/* ------------------------------------------------------------------ */
+const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export class OfflineEngine implements ConversationEngine {
+  readonly kind = 'offline' as const;
+  private used = new Set<string>();
+  constructor(private prefs: Preferences) {}
+
+  private get bank() {
+    return BANKS[this.prefs.targetLang] ?? BANKS.en;
+  }
+  /** Glosses in the bank are English; only show them when that helps. */
+  private gloss(en: string) {
+    return this.prefs.nativeLang === 'en' && this.prefs.targetLang !== 'en' ? en : undefined;
+  }
+  private fresh<T extends [string, string]>(list: T[]): T {
+    const unused = list.filter((l) => !this.used.has(l[0]));
+    const line = pick(unused.length ? unused : list);
+    this.used.add(line[0]);
+    return line;
+  }
+
+  async turn(history: Message[]): Promise<TurnResult> {
+    await wait(500 + Math.random() * 500);
+    const b = this.bank;
+    const lastUser = [...history].reverse().find((m) => m.role === 'user');
+    if (!lastUser) {
+      const o = this.fresh(b.openers);
+      return { reply: o[0], translation: this.gloss(o[1]), correction: null };
+    }
+    const short = tokenize(lastUser.text).length <= 2;
+    const react = this.fresh(b.vibe[this.prefs.vibe]);
+    const follow = this.fresh(short ? b.stuck : b.followUps);
+    return {
+      reply: `${react[0]} ${follow[0]}`,
+      translation: this.gloss(`${react[1]} ${follow[1]}`),
+      correction: this.correct(lastUser.text),
+    };
+  }
+
+  private correct(text: string): Correction | null {
+    for (const rule of this.bank.rules) {
+      const m = text.match(rule.re);
+      if (m) return { original: m[0], upgrade: rule.upgrade(m), explanation: rule.why };
+    }
+    return null;
+  }
+
+  async curveball(): Promise<TurnResult> {
+    await wait(400);
+    const c = this.fresh(this.bank.curveball);
+    return { reply: c[0], translation: this.gloss(c[1]), correction: null };
+  }
+
+  async hints(): Promise<Hint[]> {
+    await wait(250);
+    const pool = [...this.bank.hints].sort(() => Math.random() - 0.5).slice(0, 3);
+    return pool.map(([phrase, en]) => ({ phrase, translation: this.prefs.targetLang === 'en' ? '' : en }));
+  }
+
+  async recap(history: Message[]): Promise<Recap> {
+    await wait(700);
+    const stats = computeStats(history);
+    const corrections = history.map((m) => m.correction).filter(Boolean) as Correction[];
+    const upgrades: VocabUpgrade[] = corrections.slice(0, 3).map((c) => ({ instead: c.original, try: c.upgrade, translation: c.explanation }));
+    for (const [phrase, en] of this.bank.hints) {
+      if (upgrades.length >= 3) break;
+      upgrades.push({ instead: '—', try: phrase, translation: en });
+    }
+    const first = corrections[0];
+    return {
+      ...stats,
+      bestLine: stats.turns ? heuristicBest(history) : null,
+      upgrades,
+      focus: first
+        ? { pattern: 'Watch this habit', example: `${first.original} → ${first.upgrade}`, tip: first.explanation }
+        : {
+            pattern: 'Stretch your answers',
+            example: 'Answer + reason + question back',
+            tip: 'Next time, try giving a reason for each answer and then bouncing a question back.',
+          },
+    };
+  }
+}
+
+/** Longest line with the richest vocabulary wins. */
+function heuristicBest(history: Message[]): Recap['bestLine'] {
+  const lines = history.filter((m) => m.role === 'user' && !m.correction);
+  const pool = lines.length ? lines : history.filter((m) => m.role === 'user');
+  if (!pool.length) return null;
+  const best = pool.reduce((a, b) => (new Set(tokenize(b.text)).size > new Set(tokenize(a.text)).size ? b : a));
+  return { quote: best.text, why: 'Your most varied, fluent line of the session.' };
+}
+
+export function createEngine(prefs: Preferences, openai: boolean): ConversationEngine {
+  return openai ? new RemoteEngine(prefs) : new OfflineEngine(prefs);
+}

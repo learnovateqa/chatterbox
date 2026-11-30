@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, BookOpen, Moon, SlidersHorizontal, Sun, Cpu, Globe } from 'lucide-react';
+import type { Flashcard, Preferences, Recap, SessionRecord } from './lib/types';
+import { DEFAULT_PREFS, storage, uid } from './lib/storage';
+import { langName, LEVELS, resolveScenario, SCENARIOS, VIBES } from './lib/catalog';
+import { useBackend } from './hooks/useBackend';
+import { useStudio } from './hooks/useStudio';
+import { Logo } from './components/Logo';
+import { SetupDrawer } from './components/SetupDrawer';
+import { Studio } from './components/Studio';
+import { RecapModal } from './components/RecapModal';
+import { LibraryDrawer } from './components/LibraryDrawer';
+
+export default function App() {
+  const [prefs, setPrefs] = useState<Preferences>(() => {
+    try {
+      return storage.loadPrefs();
+    } catch {
+      return DEFAULT_PREFS;
+    }
+  });
+  const [sessions, setSessions] = useState<SessionRecord[]>(() => storage.loadSessions());
+  const [cards, setCards] = useState<Flashcard[]>(() => storage.loadCards());
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [recap, setRecap] = useState<{ recap: Recap; title: string; fromHistory?: boolean } | null>(null);
+  const [startedAt, setStartedAt] = useState(0);
+
+  const openai = useBackend();
+  const studio = useStudio(prefs, openai === true);
+  const scenario = useMemo(() => resolveScenario(prefs.scenarioId, prefs.customScenario), [prefs.scenarioId, prefs.customScenario]);
+
+  useEffect(() => {
+    storage.savePrefs(prefs);
+    document.documentElement.classList.toggle('dark', prefs.theme === 'dark');
+  }, [prefs]);
+  useEffect(() => storage.saveSessions(sessions), [sessions]);
+  useEffect(() => storage.saveCards(cards), [cards]);
+
+  const update = useCallback((p: Partial<Preferences>) => setPrefs((prev) => ({ ...prev, ...p })), []);
+
+  const begin = () => {
+    setSetupOpen(false);
+    setRecap(null);
+    setStartedAt(Date.now());
+    void studio.start();
+  };
+
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
+  const saveCard = useCallback(
+    (front: string, back: string, note?: string) => {
+      if (cardsRef.current.some((c) => c.front.toLowerCase() === front.toLowerCase())) return false;
+      const next = [{ id: uid(), front, back, note, lang: prefs.targetLang, createdAt: Date.now() }, ...cardsRef.current];
+      cardsRef.current = next;
+      setCards(next);
+      return true;
+    },
+    [prefs.targetLang],
+  );
+
+  const endSession = async () => {
+    const r = await studio.end();
+    if (!r) return;
+    const record: SessionRecord = {
+      id: uid(),
+      startedAt: startedAt || Date.now(),
+      endedAt: Date.now(),
+      prefs: { targetLang: prefs.targetLang, nativeLang: prefs.nativeLang, level: prefs.level, vibe: prefs.vibe },
+      scenarioTitle: scenario.title,
+      messages: studio.messages,
+      recap: r,
+    };
+    if (r.turns > 0) setSessions((s) => [record, ...s]);
+    setRecap({ recap: r, title: scenario.title });
+  };
+
+  const closeRecap = () => {
+    if (!recap?.fromHistory) studio.reset();
+    setRecap(null);
+  };
+
+  const saveAllFromRecap = () => {
+    if (!recap) return 0;
+    let n = 0;
+    for (const u of recap.recap.upgrades) if (saveCard(u.try, u.instead, u.translation)) n++;
+    const f = recap.recap.focus;
+    if (f && saveCard(f.example, f.pattern, f.tip)) n++;
+    return n;
+  };
+
+  const vibe = VIBES.find((v) => v.id === prefs.vibe)!;
+  const level = LEVELS.find((l) => l.id === prefs.level)!;
+
+  return (
+    <div className="h-full flex flex-col">
+      <header className="shrink-0 sticky top-0 z-30 backdrop-blur-md bg-[rgb(var(--bg)/0.8)]">
+        <div className="mx-auto max-w-6xl h-16 px-4 sm:px-6 flex items-center gap-2">
+          <button onClick={() => !studio.started && setSetupOpen(false)} className="mr-auto" aria-label="Chatterbox home">
+            <Logo live={studio.orb === 'speaking' || studio.orb === 'listening'} />
+          </button>
+          <EngineBadge openai={openai} />
+          <button className="btn-ghost h-9 w-9 px-0" onClick={() => setLibraryOpen(true)} aria-label="Library: flashcards & history" title="Library">
+            <BookOpen size={16} />
+          </button>
+          <button className="btn-ghost h-9 w-9 px-0" onClick={() => setSetupOpen(true)} aria-label="Session settings" title="Settings">
+            <SlidersHorizontal size={16} />
+          </button>
+          <button
+            className="btn-ghost h-9 w-9 px-0"
+            onClick={() => update({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
+            aria-label={`Switch to ${prefs.theme === 'dark' ? 'light' : 'dark'} mode`}
+          >
+            {prefs.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        </div>
+      </header>
+
+      {studio.started ? (
+        <Studio studio={studio} prefs={prefs} onPrefs={update} scenarioTitle={scenario.title} onEnd={endSession} onSaveCard={saveCard} />
+      ) : (
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-10 sm:pt-20 pb-16">
+            <div className="max-w-3xl animate-fade-up">
+              <div className="eyebrow mb-4 flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-sage-400 animate-pulse" /> Unscripted speaking practice
+              </div>
+              <h1 className="font-display text-[44px] leading-[1.02] sm:text-7xl font-semibold tracking-tight">
+                Real banter.
+                <br />
+                <span className="text-muted">Zero textbooks.</span>
+              </h1>
+              <p className="mt-5 text-lg text-muted max-w-xl">Unscripted AI speaking practice for adults who actually want to talk.</p>
+            </div>
+
+            <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 animate-fade-up" style={{ animationDelay: '.08s' }}>
+              <SetupTile label="Speaking" value={langName(prefs.targetLang)} sub={`from ${langName(prefs.nativeLang)}`} onClick={() => setSetupOpen(true)} />
+              <SetupTile label="Level" value={`${prefs.level} · ${level.label}`} sub={level.desc} onClick={() => setSetupOpen(true)} />
+              <SetupTile label="Partner vibe" value={`${vibe.emoji} ${vibe.name}`} sub={vibe.tagline} onClick={() => setSetupOpen(true)} />
+              <SetupTile label="Scene" value={scenario.title} sub={scenario.blurb} onClick={() => setSetupOpen(true)} />
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3 animate-fade-up" style={{ animationDelay: '.14s' }}>
+              <button className="btn-primary h-12 px-6 text-base" onClick={begin} disabled={openai === null}>
+                Start talking <ArrowRight size={18} />
+              </button>
+              <button className="btn-ghost h-12 px-5" onClick={() => setSetupOpen(true)}>
+                <SlidersHorizontal size={15} /> Customize
+              </button>
+              <span className="text-xs text-muted">Hold Space to talk. No sign-up.</span>
+            </div>
+
+            <div className="mt-16 animate-fade-up" style={{ animationDelay: '.2s' }}>
+              <div className="eyebrow mb-3">Or jump straight into a scene</div>
+              <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-thin">
+                {SCENARIOS.map((s) => (
+                  <button
+                    key={s.id}
+                    className="chip h-9 shrink-0"
+                    aria-pressed={prefs.scenarioId === s.id}
+                    onClick={() => update({ scenarioId: s.id })}
+                    title={s.blurb}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${s.category === 'practical' ? 'bg-sage-400' : 'bg-amber-400'}`} />
+                    {s.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-16 grid sm:grid-cols-3 gap-6 border-t hairline pt-8">
+              {[
+                ['Talk first, fix later', 'Corrections wait quietly as a ✨ Natural Upgrade pill. No lectures mid-sentence.'],
+                ['Never get stuck', 'Throw a curveball to shake things up, or grab a lifeline when your mind goes blank.'],
+                ['Train your ear', 'Hide the text, slow it to 0.8×, and go hands-free so nobody rushes you.'],
+              ].map(([t, d]) => (
+                <div key={t}>
+                  <div className="font-semibold">{t}</div>
+                  <p className="text-sm text-muted mt-1 leading-relaxed">{d}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </main>
+      )}
+
+      <SetupDrawer
+        open={setupOpen}
+        prefs={prefs}
+        onChange={update}
+        onClose={() => setSetupOpen(false)}
+        onStart={begin}
+        inSession={studio.started}
+      />
+      <LibraryDrawer
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        sessions={sessions}
+        cards={cards}
+        onDeleteCard={(id) => setCards((c) => c.filter((x) => x.id !== id))}
+        onOpenSession={(s) => {
+          setLibraryOpen(false);
+          setRecap({ recap: s.recap, title: s.scenarioTitle, fromHistory: true });
+        }}
+        onClearHistory={() => setSessions([])}
+      />
+      {recap && (
+        <RecapModal
+          recap={recap.recap}
+          scenarioTitle={recap.title}
+          onClose={closeRecap}
+          onAgain={() => {
+            studio.reset();
+            begin();
+          }}
+          onSaveAll={saveAllFromRecap}
+        />
+      )}
+    </div>
+  );
+}
+
+function SetupTile({ label, value, sub, onClick }: { label: string; value: string; sub: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="text-left panel rounded-2xl p-4 hover:border-[rgb(var(--accent)/0.6)] transition group">
+      <div className="eyebrow">{label}</div>
+      <div className="mt-2 font-semibold leading-snug line-clamp-2">{value}</div>
+      <div className="text-xs text-muted mt-1 line-clamp-2">{sub}</div>
+    </button>
+  );
+}
+
+function EngineBadge({ openai }: { openai: boolean | null }) {
+  if (openai === null) return null;
+  return (
+    <span
+      className="hidden sm:inline-flex items-center gap-1.5 mr-1 text-[11px] text-muted rounded-full border hairline px-2.5 h-7"
+      title={openai ? 'OpenAI chat, Whisper and TTS via your local server' : 'Browser speech + built-in offline demo brain. Add OPENAI_API_KEY for full AI conversations.'}
+    >
+      {openai ? <Cpu size={12} /> : <Globe size={12} />}
+      {openai ? 'OpenAI engine' : 'Offline demo'}
+    </span>
+  );
+}

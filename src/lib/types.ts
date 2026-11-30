@@ -1,0 +1,93 @@
+export type LangCode = 'es' | 'fr' | 'en' | 'de' | 'it' | 'pt' | 'ja';
+export type Cefr = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+export type VibeId = 'warm' | 'witty' | 'dramatic' | 'direct';
+export type Speed = 0.8 | 1 | 1.15;
+export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
+
+export interface Scenario {
+  id: string;
+  title: string;
+  category: 'practical' | 'playful' | 'custom';
+  blurb: string;
+  /** Who the AI plays and the setting, fed to the engine. */
+  setup: string;
+}
+
+export interface Preferences {
+  targetLang: LangCode;
+  nativeLang: LangCode;
+  level: Cefr;
+  vibe: VibeId;
+  scenarioId: string;
+  customScenario: string;
+  speed: Speed;
+  handsFree: boolean;
+  pureListening: boolean;
+  boldMoves: boolean;
+  theme: 'dark' | 'light';
+}
+
+export interface Correction {
+  original: string;
+  upgrade: string;
+  explanation: string;
+}
+
+export interface Message {
+  id: string;
+  role: 'user' | 'ai' | 'event';
+  text: string;
+  /** Translation into the user's native language (AI messages, optional). */
+  translation?: string;
+  correction?: Correction | null;
+  /** Milliseconds the user spent speaking this line. */
+  speakingMs?: number;
+  at: number;
+}
+
+export interface Hint {
+  phrase: string;
+  translation: string;
+}
+
+export interface VocabUpgrade {
+  instead: string;
+  try: string;
+  translation: string;
+}
+
+export interface Recap {
+  speakingMs: number;
+  words: number;
+  uniqueWords: number;
+  turns: number;
+  bestLine: { quote: string; why: string } | null;
+  upgrades: VocabUpgrade[];
+  focus: { pattern: string; example: string; tip: string } | null;
+}
+
+export interface SessionRecord {
+  id: string;
+  startedAt: number;
+  endedAt: number;
+  prefs: Pick<Preferences, 'targetLang' | 'nativeLang' | 'level' | 'vibe'>;
+  scenarioTitle: string;
+  messages: Message[];
+  recap: Recap;
+}
+
+export interface Flashcard {
+  id: string;
+  front: string;
+  back: string;
+  lang: LangCode;
+  note?: string;
+  createdAt: number;
+}
+
+/** What the conversation engine returns for one AI turn. */
+export interface TurnResult {
+  reply: string;
+  translation?: string;
+  correction: Correction | null;
+}

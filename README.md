@@ -1,0 +1,74 @@
+# Chatterbox
+
+> **Real banter. Zero textbooks.**
+> Unscripted AI speaking practice for adults who actually want to talk.
+
+Chatterbox is a voice-first conversation studio for practising a language out loud. You pick a scene, a partner vibe and your CEFR level, then just talk. Corrections stay quiet until you want them.
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+It works without any setup. With no API key, Chatterbox uses:
+
+- **Web Speech API** for speech recognition and text-to-speech (Chrome, Edge or Safari for the mic; typing works in every browser), and
+- an **offline demo engine**, a small built-in phrase bank for ES / FR / EN / DE / IT / PT / JA with a few rule-based "Natural Upgrades", so you can try the whole flow.
+
+### Full AI mode (OpenAI)
+
+```bash
+cp .env.example .env   # then set OPENAI_API_KEY=sk-...
+npm run dev            # or: npm run build && npm run preview
+```
+
+When `OPENAI_API_KEY` is set, the Vite dev/preview server mounts a small API (`server/openaiPlugin.ts`). The key stays on the server and never reaches the browser bundle.
+
+| Route | Purpose | Upstream |
+|---|---|---|
+| `GET /api/status` | Tells the client which engine to use | — |
+| `POST /api/ai` | `turn` / `hints` / `curveball` / `recap` tasks, JSON mode | Chat Completions (`OPENAI_CHAT_MODEL`, default `gpt-4o-mini`) |
+| `POST /api/transcribe` | Push-to-talk / VAD recordings → text | Whisper (`OPENAI_STT_MODEL`) |
+| `POST /api/tts` | Partner voice | OpenAI TTS (`OPENAI_TTS_MODEL`, `OPENAI_TTS_VOICE`) |
+
+If TTS fails, playback falls back to `speechSynthesis` automatically.
+
+> These routes are a local development proxy with no auth or rate limiting. Before deploying publicly, put them behind your own backend.
+
+## Features
+
+- **Quick-start drawer:** target and native language, CEFR A1–C2, partner vibe (Warm, Witty, Dramatic, Direct), and a scenario deck (Practical / Playful + Custom).
+- **Studio:** a canvas orb driven by live mic or TTS levels, with *Listening / Thinking / Speaking* states.
+  - **Push-to-talk:** hold the button or hold **Space**.
+  - **Hands-free:** auto-detects when you finish, after a generous 2.2 s of silence.
+  - **Playback speed:** 0.8× / 1.0× / 1.15×.
+  - **Pure Listening mode:** hides the partner's text, with replay and per-line peek.
+  - **Typing:** always available as a fallback.
+- **Curveball:** a random plot twist, shown as a stage-direction banner, that the partner reacts to in character.
+- **Lifeline:** 3 context-aware things you could say next, with translations and audio.
+- **Bold Move:** a skippable creative nudge every 3–4 turns (can be turned off in settings).
+- **✨ Natural Upgrade:** appears only on your lines that have a real mistake. It shows *what you said → how a native says it → why*.
+- **Chatterbox Recap:** speaking time, words, unique vocabulary, your best line, top 3 upgrades and 1 focus pattern, plus **Save phrases to flashcards**.
+- **Library:** past sessions and their recaps, plus flip-card flashcards with audio.
+- **Persistence:** preferences, session history and flashcards are stored in `localStorage`.
+- Dark and light themes, mobile-first layout, reduced-motion support, and clear error states for a blocked or missing mic.
+
+## Project layout
+
+```
+server/openaiPlugin.ts   Key-holding API proxy (dev + preview servers)
+src/ai/prompts.ts        CHATTERBOX_SYSTEM_PROMPT + per-task instructions (shared by client & server)
+src/ai/engine.ts         ConversationEngine: RemoteEngine (OpenAI) / OfflineEngine
+src/ai/offlineBank.ts    Offline demo phrase banks & correction rules
+src/audio/               SpeechInput / SpeechOutput providers (Web Speech, Whisper, OpenAI TTS)
+src/hooks/useStudio.ts   Conversation state machine (listen → think → speak)
+src/components/          Studio, Orb, Transcript, SetupDrawer, RecapModal, LibraryDrawer
+```
+
+### Swapping the AI or audio provider
+
+- **System prompt:** edit `CHATTERBOX_SYSTEM_PROMPT` in `src/ai/prompts.ts`. Its `{{PLACEHOLDERS}}` are filled from the session settings.
+- **Another LLM:** change the `/api/ai` handler. The client only expects the JSON shapes described in `TASK_INSTRUCTIONS`.
+- **Another audio provider (for example the OpenAI Realtime API):** implement `SpeechInput` / `SpeechOutput` from `src/audio/types.ts` and return it from `createAudio()` in `src/audio/index.ts`.
