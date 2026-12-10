@@ -47,14 +47,14 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
 
         <section>
           <h3 className="eyebrow mb-3">Level</h3>
-          <div className="grid grid-cols-6 gap-1 p-1 rounded-xl panel" role="radiogroup" aria-label="CEFR level">
+          <div className="grid grid-cols-6 gap-1 p-1 rounded-2xl panel" role="radiogroup" aria-label="CEFR level">
             {LEVELS.map((l) => (
               <button
                 key={l.id}
                 role="radio"
                 aria-checked={prefs.level === l.id}
                 onClick={() => onChange({ level: l.id })}
-                className={`h-10 rounded-lg text-sm font-semibold transition ${prefs.level === l.id ? 'bg-accent text-ink-950' : 'hover:bg-ink-500/10'}`}
+                className={`h-10 rounded-xl text-sm font-extrabold transition ${prefs.level === l.id ? 'bg-accent text-white' : 'hover:bg-ink-500/10'}`}
               >
                 {l.id}
               </button>
@@ -77,9 +77,9 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
                   role="radio"
                   aria-checked={on}
                   onClick={() => onChange({ vibe: v.id })}
-                  className={`text-left rounded-xl p-3 border transition ${on ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.08)]' : 'hairline hover:bg-ink-500/5'}`}
+                  className={`text-left rounded-2xl p-3 border-[1.5px] transition hover:-translate-y-0.5 ${on ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.08)]' : 'hairline hover:bg-ink-500/5'}`}
                 >
-                  <div className="text-lg leading-none mb-2" aria-hidden>{v.emoji}</div>
+                  <div className="text-3xl leading-none mb-2" aria-hidden>{v.emoji}</div>
                   <div className="text-sm font-semibold leading-tight">{v.name}</div>
                   <div className="text-xs text-muted mt-0.5">{v.tagline}</div>
                 </button>
@@ -108,9 +108,9 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
                   role="radio"
                   aria-checked={on}
                   onClick={() => onChange({ scenarioId: s.id })}
-                  className={`w-full text-left rounded-xl px-4 py-3 border transition flex items-start gap-3 ${on ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.08)]' : 'hairline hover:bg-ink-500/5'}`}
+                  className={`w-full text-left rounded-2xl px-4 py-3 border-[1.5px] transition flex items-center gap-3 hover:-translate-y-0.5 ${on ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.08)]' : 'hairline hover:bg-ink-500/5'}`}
                 >
-                  <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${on ? 'bg-accent' : 'bg-ink-500/30'}`} />
+                  <span className="text-2xl leading-none shrink-0" aria-hidden>{s.emoji}</span>
                   <span>
                     <span className="block text-sm font-semibold leading-snug">{s.title}</span>
                     <span className="block text-xs text-muted mt-0.5">{s.blurb}</span>

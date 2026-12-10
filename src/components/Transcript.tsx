@@ -38,7 +38,7 @@ export function Transcript({ messages, interim, listening, thinking, pureListeni
       )}
       {thinking && (
         <div className="flex animate-fade-up" aria-label="Chatterbox is thinking">
-          <div className="panel rounded-2xl rounded-bl-md px-4 py-3 flex gap-1">
+          <div className="panel rounded-3xl rounded-bl-lg px-4 py-3 flex gap-1">
             {[0, 1, 2].map((i) => (
               <span key={i} className="h-1.5 w-1.5 rounded-full bg-ink-400 animate-bounce" style={{ animationDelay: `${i * 0.12}s` }} />
             ))}
@@ -69,7 +69,7 @@ function AiBubble({ m, hidden, onReplay }: { m: Message; hidden: boolean; onRepl
   return (
     <div className="flex animate-fade-up group">
       <div className="max-w-[85%]">
-        <div className="panel rounded-2xl rounded-bl-md px-4 py-2.5 text-[15px] leading-relaxed">
+        <div className="panel rounded-3xl rounded-bl-lg px-4 py-2.5 text-[15px] leading-relaxed">
           {concealed ? (
             <span className="flex items-center gap-3 text-muted text-sm">
               <span className="flex items-end gap-[3px] h-4" aria-hidden>
@@ -108,7 +108,7 @@ function UserBubble({ m, onSave }: { m: Message; onSave: Props['onSaveCard'] }) 
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col items-end animate-fade-up">
-      <div className="max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5 text-[15px] leading-relaxed bg-ink-900 text-ink-50 dark:bg-ink-100 dark:text-ink-950">
+      <div className="max-w-[85%] rounded-3xl rounded-br-lg px-4 py-2.5 text-[15px] leading-relaxed text-white bg-[linear-gradient(135deg,rgb(var(--accent)),#b98cff)] shadow-[0_6px_18px_-8px_rgb(var(--accent)/.7)]">
         {m.text}
       </div>
       {m.correction && (
@@ -130,7 +130,7 @@ function UserBubble({ m, onSave }: { m: Message; onSave: Props['onSaveCard'] }) 
 function UpgradeCard({ c, onSave }: { c: Correction; onSave: Props['onSaveCard'] }) {
   const [saved, setSaved] = useState(false);
   return (
-    <div className="mt-2 w-full max-w-[85%] panel rounded-xl p-4 text-sm animate-pop">
+    <div className="mt-2 w-full max-w-[85%] panel rounded-3xl p-4 text-sm animate-pop">
       <div className="grid gap-2.5">
         <div>
           <div className="eyebrow mb-0.5">What you said</div>

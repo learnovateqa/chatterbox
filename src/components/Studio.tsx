@@ -75,7 +75,7 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
         <div className="w-full flex items-center justify-between lg:justify-center gap-3 lg:flex-col">
           <div className="min-w-0 lg:text-center">
             <div className="eyebrow">Now playing</div>
-            <div className="font-display text-base lg:text-lg font-semibold truncate max-w-[60vw] lg:max-w-none">{scenarioTitle}</div>
+            <div className="font-display text-base lg:text-xl font-semibold truncate max-w-[60vw] lg:max-w-none">{scenarioTitle}</div>
           </div>
           <button className="btn-ghost h-9 shrink-0 lg:hidden" onClick={onEnd} disabled={studio.ending}>
             {studio.ending ? <Loader2 size={14} className="animate-spin" /> : <Square size={12} />} End
@@ -109,7 +109,7 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
       </section>
 
       {/* ---------- Transcript column ---------- */}
-      <section className="flex flex-col min-h-0 panel rounded-3xl overflow-hidden">
+      <section className="flex flex-col min-h-0 panel rounded-[2rem] overflow-hidden">
         <div className="flex items-center gap-2 px-4 sm:px-5 h-14 border-b hairline shrink-0">
           <div className="eyebrow flex-1">Transcript</div>
           <button
@@ -266,7 +266,7 @@ function TalkControls({ studio, prefs, busy, holding, compact }: {
         aria-pressed={listening}
         aria-label={!studio.canSpeak ? 'Voice input unavailable' : prefs.handsFree ? (listening ? 'Stop listening' : 'Start hands-free listening') : 'Hold to talk'}
         className={`relative ${size} rounded-full grid place-items-center transition touch-none select-none disabled:opacity-40
-          ${listening ? 'bg-sage-400 text-ink-950 scale-105 shadow-[0_0_0_8px_rgba(127,200,169,.18)]' : 'bg-ink-900 text-ink-50 dark:bg-ink-50 dark:text-ink-950 hover:scale-[1.03]'}`}
+          ${listening ? 'bg-sage-400 text-white scale-110 shadow-[0_0_0_10px_rgba(134,223,189,.25)]' : 'text-white hover:scale-[1.06] hover:-rotate-3 shadow-[0_8px_0_-1px_rgb(var(--accent)/.35),0_14px_30px_-10px_rgb(var(--accent)/.8)] bg-[linear-gradient(135deg,rgb(var(--accent)),#b98cff)]'}`}
       >
         {!studio.canSpeak ? <MicOff size={24} /> : prefs.handsFree ? <Radio size={24} /> : <Mic size={24} />}
       </button>

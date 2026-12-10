@@ -5,26 +5,30 @@
 @layer base {
   :root {
     color-scheme: light;
-    --bg: 246 246 244;
+    --bg: 255 247 242;
     --panel: 255 255 255;
-    --line: 216 214 207;
-    --fg: 18 18 17;
-    --muted: 102 99 90;
-    --accent: 232 150 42;
+    --line: 244 223 234;
+    --fg: 59 44 77;
+    --muted: 140 118 158;
+    --accent: 255 126 182;
   }
   .dark {
     color-scheme: dark;
-    --bg: 11 11 10;
-    --panel: 22 22 20;
-    --line: 47 46 42;
-    --fg: 236 235 231;
-    --muted: 138 135 125;
-    --accent: 245 177 76;
+    --bg: 30 22 41;
+    --panel: 42 33 57;
+    --line: 66 52 84;
+    --fg: 249 240 255;
+    --muted: 184 166 204;
+    --accent: 255 143 196;
   }
   html, body, #root { height: 100%; }
   body {
     @apply font-sans antialiased;
-    background: rgb(var(--bg));
+    background:
+      radial-gradient(60rem 30rem at 100% -10%, rgb(var(--accent) / 0.10), transparent 60%),
+      radial-gradient(50rem 30rem at -10% 110%, rgb(140 196 255 / 0.10), transparent 60%),
+      rgb(var(--bg));
+    background-attachment: fixed;
     color: rgb(var(--fg));
     -webkit-tap-highlight-color: transparent;
   }
@@ -33,30 +37,35 @@
 }
 
 @layer components {
-  .panel { background: rgb(var(--panel)); border: 1px solid rgb(var(--line)); }
+  .panel { background: rgb(var(--panel)); border: 1.5px solid rgb(var(--line)); box-shadow: 0 6px 24px -12px rgb(var(--accent) / 0.25); }
   .hairline { border-color: rgb(var(--line)); }
   .text-muted { color: rgb(var(--muted)); }
   .text-accent { color: rgb(var(--accent)); }
   .bg-accent { background: rgb(var(--accent)); }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 h-10 text-sm font-medium transition
-      active:scale-[.97] disabled:opacity-40 disabled:pointer-events-none select-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 h-10 text-sm font-bold transition
+      active:scale-[.94] hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none select-none;
   }
-  .btn-primary { @apply btn text-ink-950; background: rgb(var(--accent)); }
+  .btn-primary {
+    @apply btn text-white;
+    background: linear-gradient(135deg, rgb(var(--accent)), #b98cff);
+    box-shadow: 0 6px 0 -1px rgb(var(--accent) / 0.35), 0 10px 24px -10px rgb(var(--accent) / 0.8);
+  }
   .btn-primary:hover { filter: brightness(1.06); }
-  .btn-ghost { @apply btn; border: 1px solid rgb(var(--line)); }
+  .btn-ghost { @apply btn; border: 1.5px solid rgb(var(--line)); background: rgb(var(--panel)); }
   .btn-ghost:hover { background: rgb(var(--fg) / 0.05); }
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3 h-8 text-xs font-medium transition border select-none;
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 h-8 text-xs font-bold transition select-none hover:-translate-y-0.5;
+    border: 1.5px solid rgb(var(--line)); background: rgb(var(--panel));
     border-color: rgb(var(--line));
   }
-  .chip[aria-pressed='true'] { background: rgb(var(--fg)); color: rgb(var(--bg)); border-color: rgb(var(--fg)); }
-  .eyebrow { @apply text-[11px] uppercase tracking-[.14em] font-semibold text-muted; }
+  .chip[aria-pressed='true'] { background: rgb(var(--accent) / 0.16); color: rgb(var(--fg)); border-color: rgb(var(--accent)); }
+  .eyebrow { @apply text-[11px] uppercase tracking-[.12em] font-extrabold text-muted; }
   .field {
-    @apply w-full rounded-xl px-3 h-11 text-sm outline-none transition;
-    background: rgb(var(--bg)); border: 1px solid rgb(var(--line));
+    @apply w-full rounded-2xl px-4 h-11 text-sm outline-none transition;
+    background: rgb(var(--bg)); border: 1.5px solid rgb(var(--line));
   }
-  .field:focus { border-color: rgb(var(--accent)); }
+  .field:focus { border-color: rgb(var(--accent)); box-shadow: 0 0 0 4px rgb(var(--accent) / 0.15); }
   .scrollbar-thin::-webkit-scrollbar { width: 6px; }
   .scrollbar-thin::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 3px; }
 }

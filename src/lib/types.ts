@@ -7,6 +7,7 @@ export type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
 export interface Scenario {
   id: string;
   title: string;
+  emoji: string;
   category: 'practical' | 'playful' | 'custom';
   blurb: string;
   /** Who the AI plays and the setting, fed to the engine. */

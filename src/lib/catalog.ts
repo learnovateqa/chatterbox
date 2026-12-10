@@ -27,7 +27,7 @@ export const VIBES: { id: VibeId; name: string; tagline: string; emoji: string; 
     id: 'warm',
     name: 'Warm & Encouraging',
     tagline: 'Your supportive local friend',
-    emoji: '☕',
+    emoji: '🧸',
     persona:
       'Warm, patient and genuinely interested. Celebrates small wins in passing, never patronising. Asks follow-up questions like a friend who has all afternoon.',
   },
@@ -35,7 +35,7 @@ export const VIBES: { id: VibeId; name: string; tagline: string; emoji: string; 
     id: 'witty',
     name: 'Dry & Witty',
     tagline: 'Clever banter, light sarcasm',
-    emoji: '🍸',
+    emoji: '😏',
     persona:
       'Dry, quick and playful. Deadpan one-liners, gentle teasing and understatement. Never mean — the sarcasm is affectionate and always invites the user to fire back.',
   },
@@ -60,6 +60,7 @@ export const VIBES: { id: VibeId; name: string; tagline: string; emoji: string; 
 export const SCENARIOS: Scenario[] = [
   {
     id: 'interview',
+    emoji: '💼',
     title: 'Job Interview',
     category: 'practical',
     blurb: 'Sell yourself without sounding rehearsed.',
@@ -67,6 +68,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'rent',
+    emoji: '🏠',
     title: 'Negotiating Rent',
     category: 'practical',
     blurb: 'Haggle a landlord down. Politely. Mostly.',
@@ -74,6 +76,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'doctor',
+    emoji: '🩺',
     title: "Doctor's Visit",
     category: 'practical',
     blurb: 'Describe symptoms, understand advice.',
@@ -81,6 +84,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'networking',
+    emoji: '🤝',
     title: 'Networking at a Conference',
     category: 'practical',
     blurb: 'Small talk that turns into a contact.',
@@ -88,6 +92,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'art',
+    emoji: '🎨',
     title: 'Convincing an Art Dealer Your Doodle Is Modern Art',
     category: 'playful',
     blurb: 'It is a napkin. It is also a masterpiece.',
@@ -95,6 +100,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'pineapples',
+    emoji: '🍍',
     title: "Explaining to a Cop Why You're Carrying 40 Pineapples",
     category: 'playful',
     blurb: 'There is a perfectly reasonable explanation.',
@@ -102,6 +108,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'dinner',
+    emoji: '🍝',
     title: 'Smooth-Talking Your Way Out of an Awkward Dinner Party',
     category: 'playful',
     blurb: 'Exit gracefully. Or at least alive.',
@@ -109,6 +116,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'cereal',
+    emoji: '🥣',
     title: 'Debating Whether Cereal Is Soup',
     category: 'playful',
     blurb: 'The hill you will die on.',
@@ -121,7 +129,7 @@ export const CUSTOM_SCENARIO_ID = 'custom';
 export function resolveScenario(id: string, custom: string): Scenario {
   if (id === CUSTOM_SCENARIO_ID) {
     const text = custom.trim() || 'A casual chat with a stranger at a café.';
-    return { id, title: text.length > 60 ? text.slice(0, 57) + '…' : text, category: 'custom', blurb: 'Your own scene.', setup: `Custom scenario from the user: ${text}. Take the most natural role in it.` };
+    return { id, emoji: '✨', title: text.length > 60 ? text.slice(0, 57) + '…' : text, category: 'custom', blurb: 'Your own scene.', setup: `Custom scenario from the user: ${text}. Take the most natural role in it.` };
   }
   return SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0];
 }

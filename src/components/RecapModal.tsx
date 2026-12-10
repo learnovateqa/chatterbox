@@ -22,7 +22,7 @@ export function RecapModal({ recap, scenarioTitle, onClose, onAgain, onSaveAll }
   return (
     <div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center" role="dialog" aria-modal="true" aria-label="Chatterbox Recap">
       <div className="absolute inset-0 bg-ink-950/60 backdrop-blur-sm animate-fade-up" onClick={onClose} />
-      <div className="relative w-full sm:max-w-xl max-h-[92vh] overflow-y-auto scrollbar-thin panel rounded-t-3xl sm:rounded-3xl shadow-2xl animate-pop">
+      <div className="relative w-full sm:max-w-xl max-h-[92vh] overflow-y-auto scrollbar-thin panel rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl animate-pop">
         <div className="px-6 pt-6 pb-5 border-b hairline relative overflow-hidden">
           <div className="absolute -top-16 -right-10 h-48 w-48 rounded-full bg-[rgb(var(--accent)/0.18)] blur-3xl" aria-hidden />
           <button className="absolute top-4 right-4 btn-ghost h-9 w-9 px-0" onClick={onClose} aria-label="Close recap">

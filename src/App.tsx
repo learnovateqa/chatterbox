@@ -5,7 +5,7 @@ import { DEFAULT_PREFS, storage, uid } from './lib/storage';
 import { langName, LEVELS, resolveScenario, SCENARIOS, VIBES } from './lib/catalog';
 import { useBackend, type Backend } from './hooks/useBackend';
 import { useStudio } from './hooks/useStudio';
-import { Logo } from './components/Logo';
+import { Logo, Mascot } from './components/Logo';
 import { SetupDrawer } from './components/SetupDrawer';
 import { Studio } from './components/Studio';
 import { RecapModal } from './components/RecapModal';
@@ -122,23 +122,44 @@ export default function App() {
       ) : (
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-10 sm:pt-20 pb-16">
-            <div className="max-w-3xl animate-fade-up">
-              <div className="eyebrow mb-4 flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-sage-400 animate-pulse" /> Unscripted speaking practice
+            <div className="relative grid lg:grid-cols-[1fr_auto] items-center gap-6">
+              <div className="max-w-3xl animate-fade-up">
+                <div className="inline-flex items-center gap-2 rounded-full panel !shadow-none px-3 h-8 text-xs font-extrabold text-muted mb-5">
+                  <span className="h-2 w-2 rounded-full bg-sage-400 animate-pulse" /> Unscripted speaking practice
+                </div>
+                <h1 className="font-display text-[46px] leading-[1.02] sm:text-7xl font-semibold tracking-tight">
+                  Real banter.
+                  <br />
+                  <span className="bg-[linear-gradient(90deg,rgb(var(--accent)),#b98cff,#8cc4ff)] bg-clip-text text-transparent">Zero textbooks.</span>
+                </h1>
+                <p className="mt-5 text-lg text-muted max-w-xl font-semibold">Unscripted AI speaking practice for adults who actually want to talk. 💬</p>
               </div>
-              <h1 className="font-display text-[44px] leading-[1.02] sm:text-7xl font-semibold tracking-tight">
-                Real banter.
-                <br />
-                <span className="text-muted">Zero textbooks.</span>
-              </h1>
-              <p className="mt-5 text-lg text-muted max-w-xl">Unscripted AI speaking practice for adults who actually want to talk.</p>
+              <div className="hidden lg:block relative w-72 h-64" aria-hidden>
+                <div className="absolute inset-0 grid place-items-center animate-float">
+                  <Mascot size={190} />
+                </div>
+                {[
+                  ['¡Hola!', 'top-2 left-0', '-8deg', '0s'],
+                  ['Bonjour ✨', 'top-6 right-0', '6deg', '.6s'],
+                  ['Ciao!', 'bottom-6 left-2', '5deg', '1.2s'],
+                  ['こんにちは', 'bottom-2 right-4', '-5deg', '1.8s'],
+                ].map(([w, pos, r, d]) => (
+                  <span
+                    key={w}
+                    className={`absolute ${pos} panel rounded-full px-3 h-8 inline-flex items-center text-sm font-bold animate-float`}
+                    style={{ ['--r' as string]: r, animationDelay: d } as React.CSSProperties}
+                  >
+                    {w}
+                  </span>
+                ))}
+              </div>
             </div>
 
             <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 animate-fade-up" style={{ animationDelay: '.08s' }}>
-              <SetupTile label="Speaking" value={langName(prefs.targetLang)} sub={`from ${langName(prefs.nativeLang)}`} onClick={() => setSetupOpen(true)} />
-              <SetupTile label="Level" value={`${prefs.level} · ${level.label}`} sub={level.desc} onClick={() => setSetupOpen(true)} />
+              <SetupTile label="Speaking" value={`🗣️ ${langName(prefs.targetLang)}`} sub={`from ${langName(prefs.nativeLang)}`} onClick={() => setSetupOpen(true)} />
+              <SetupTile label="Level" value={`🌱 ${prefs.level} · ${level.label}`} sub={level.desc} onClick={() => setSetupOpen(true)} />
               <SetupTile label="Partner vibe" value={`${vibe.emoji} ${vibe.name}`} sub={vibe.tagline} onClick={() => setSetupOpen(true)} />
-              <SetupTile label="Scene" value={scenario.title} sub={scenario.blurb} onClick={() => setSetupOpen(true)} />
+              <SetupTile label="Scene" value={`${scenario.emoji} ${scenario.title}`} sub={scenario.blurb} onClick={() => setSetupOpen(true)} />
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-3 animate-fade-up" style={{ animationDelay: '.14s' }}>
@@ -162,7 +183,7 @@ export default function App() {
                     onClick={() => update({ scenarioId: s.id })}
                     title={s.blurb}
                   >
-                    <span className={`h-1.5 w-1.5 rounded-full ${s.category === 'practical' ? 'bg-sage-400' : 'bg-amber-400'}`} />
+                    <span aria-hidden>{s.emoji}</span>
                     {s.title}
                   </button>
                 ))}
@@ -171,12 +192,12 @@ export default function App() {
 
             <div className="mt-16 grid sm:grid-cols-3 gap-6 border-t hairline pt-8">
               {[
-                ['Talk first, fix later', 'Corrections wait quietly as a ✨ Natural Upgrade pill. No lectures mid-sentence.'],
-                ['Never get stuck', 'Throw a curveball to shake things up, or grab a lifeline when your mind goes blank.'],
-                ['Train your ear', 'Hide the text, slow it to 0.8×, and go hands-free so nobody rushes you.'],
+                ['💬 Talk first, fix later', 'Corrections wait quietly as a ✨ Natural Upgrade pill. No lectures mid-sentence.'],
+                ['🛟 Never get stuck', 'Throw a curveball to shake things up, or grab a lifeline when your mind goes blank.'],
+                ['🎧 Train your ear', 'Hide the text, slow it to 0.8×, and go hands-free so nobody rushes you.'],
               ].map(([t, d]) => (
                 <div key={t}>
-                  <div className="font-semibold">{t}</div>
+                  <div className="font-display text-lg font-semibold">{t}</div>
                   <p className="text-sm text-muted mt-1 leading-relaxed">{d}</p>
                 </div>
               ))}
@@ -225,7 +246,7 @@ export default function App() {
 
 function SetupTile({ label, value, sub, onClick }: { label: string; value: string; sub: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="text-left panel rounded-2xl p-4 hover:border-[rgb(var(--accent)/0.6)] transition group">
+    <button onClick={onClick} className="text-left panel rounded-3xl p-4 hover:border-[rgb(var(--accent)/0.6)] hover:-translate-y-1 transition group">
       <div className="eyebrow">{label}</div>
       <div className="mt-2 font-semibold leading-snug line-clamp-2">{value}</div>
       <div className="text-xs text-muted mt-1 line-clamp-2">{sub}</div>

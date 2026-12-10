@@ -2,20 +2,20 @@ import { useEffect, useRef } from 'react';
 import type { OrbState } from '../lib/types';
 
 const LABEL: Record<OrbState, string> = {
-  idle: 'Ready',
-  listening: 'Listening',
-  thinking: 'Thinking',
-  speaking: 'Speaking',
+  idle: 'Ready when you are',
+  listening: 'Listening…',
+  thinking: 'Thinking…',
+  speaking: 'Talking',
 };
 
 const HUE: Record<OrbState, [number, number, number]> = {
-  idle: [138, 135, 125],
-  listening: [127, 200, 169],
-  thinking: [160, 150, 255],
-  speaking: [245, 177, 76],
+  idle: [196, 168, 240],
+  listening: [134, 223, 189],
+  thinking: [140, 196, 255],
+  speaking: [255, 143, 196],
 };
 
-/** Canvas orb: a soft, breathing blob whose edge reacts to live audio level. */
+/** Canvas orb: a soft, breathing blob character ("Chatty") whose body and face react to live audio. */
 export function Orb({ state, level, size = 240 }: { state: OrbState; level: () => number; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(state);
@@ -82,6 +82,8 @@ export function Orb({ state, level, size = 240 }: { state: OrbState; level: () =
       fill.addColorStop(1, `rgba(${r},${g},${b},0.92)`);
       ctx.fillStyle = fill;
       ctx.fill();
+
+      drawFace(ctx, s, cx, cx + base * breathe * 2, base, t, lv, reduce);
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -98,15 +100,83 @@ export function Orb({ state, level, size = 240 }: { state: OrbState; level: () =
   );
 }
 
+const FACE = '#3b2c4d';
+
+function drawFace(ctx: CanvasRenderingContext2D, s: OrbState, cx: number, cy: number, base: number, t: number, lv: number, reduce: boolean) {
+  const ex = base * 0.34;
+  const ey = cy - base * 0.08;
+  const er = base * (s === 'listening' ? 0.13 : 0.11);
+  // Blink for ~140ms every ~3.6s (not while listening: wide-eyed attention).
+  const blinkPhase = (t + 0.7) % 3.6;
+  const open = reduce || s === 'listening' ? 1 : blinkPhase < 0.14 ? 0.12 : 1;
+  // Pupils wander while thinking, glance up while listening.
+  const lookX = s === 'thinking' && !reduce ? Math.sin(t * 2.4) * er * 0.45 : 0;
+  const lookY = s === 'thinking' ? -er * 0.35 : s === 'listening' ? -er * 0.15 : 0;
+
+  // cheeks
+  ctx.fillStyle = `rgba(255, 105, 165, ${0.35 + lv * 0.3})`;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(cx + side * base * 0.55, cy + base * 0.16, base * 0.13, base * 0.075, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // eyes
+  for (const side of [-1, 1]) {
+    const x = cx + side * ex + lookX;
+    const y = ey + lookY;
+    ctx.fillStyle = FACE;
+    ctx.beginPath();
+    ctx.ellipse(x, y, er * 0.85, er * open, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (open > 0.5) {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(x + er * 0.3, y - er * 0.35, er * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x - er * 0.25, y + er * 0.35, er * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // mouth
+  const my = cy + base * 0.24;
+  ctx.strokeStyle = FACE;
+  ctx.fillStyle = FACE;
+  ctx.lineWidth = Math.max(2, base * 0.045);
+  ctx.lineCap = 'round';
+  if (s === 'speaking') {
+    const h = base * (0.05 + Math.min(1, lv) * 0.2);
+    ctx.beginPath();
+    ctx.ellipse(cx, my, base * 0.11, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff7eb6';
+    ctx.beginPath();
+    ctx.ellipse(cx, my + h * 0.45, base * 0.065, h * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (s === 'thinking') {
+    ctx.beginPath();
+    ctx.ellipse(cx + base * 0.06, my, base * 0.05, base * 0.045, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const w = s === 'listening' ? 0.16 : 0.13;
+    ctx.beginPath();
+    ctx.moveTo(cx - base * w, my - base * 0.02);
+    ctx.quadraticCurveTo(cx, my + base * (s === 'listening' ? 0.17 : 0.12), cx + base * w, my - base * 0.02);
+    ctx.stroke();
+  }
+}
+
 export function OrbLabel({ state }: { state: OrbState }) {
   const dot: Record<OrbState, string> = {
-    idle: 'bg-ink-400',
+    idle: 'bg-[#c4a8f0]',
     listening: 'bg-sage-400',
-    thinking: 'bg-[#a096ff]',
+    thinking: 'bg-sky-400',
     speaking: 'bg-amber-400',
   };
   return (
-    <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-muted">
+    <div className="inline-flex items-center gap-2 text-sm font-bold text-muted rounded-full panel px-3 h-8 !shadow-none">
       <span className={`h-1.5 w-1.5 rounded-full ${dot[state]} ${state !== 'idle' ? 'animate-pulse' : ''}`} />
       {LABEL[state]}
     </div>
