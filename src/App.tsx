@@ -4,6 +4,7 @@ import type { Flashcard, Preferences, Recap, SessionRecord } from './lib/types';
 import { DEFAULT_PREFS, storage, uid } from './lib/storage';
 import { langName, LEVELS, resolveScenario, SCENARIOS, VIBES } from './lib/catalog';
 import { useBackend, type Backend } from './hooks/useBackend';
+import { practiceStreak } from './lib/stats';
 import { useStudio } from './hooks/useStudio';
 import { Logo, Mascot } from './components/Logo';
 import { SetupDrawer } from './components/SetupDrawer';
@@ -21,7 +22,8 @@ export default function App() {
   });
   const [sessions, setSessions] = useState<SessionRecord[]>(() => storage.loadSessions());
   const [cards, setCards] = useState<Flashcard[]>(() => storage.loadCards());
-  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(() => storage.isFirstVisit());
+  const [firstVisit] = useState(() => storage.isFirstVisit());
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [recap, setRecap] = useState<{ recap: Recap; title: string; fromHistory?: boolean } | null>(null);
   const [startedAt, setStartedAt] = useState(0);
@@ -133,16 +135,17 @@ export default function App() {
                   <span className="bg-[linear-gradient(90deg,rgb(var(--accent)),#b98cff,#8cc4ff)] bg-clip-text text-transparent">Zero textbooks.</span>
                 </h1>
                 <p className="mt-5 text-lg text-muted max-w-xl font-semibold">Unscripted AI speaking practice for adults who actually want to talk. 💬</p>
+                <Progress sessions={sessions} cards={cards.length} target={langName(prefs.targetLang)} />
               </div>
               <div className="hidden lg:block relative w-72 h-64" aria-hidden>
                 <div className="absolute inset-0 grid place-items-center animate-float">
                   <Mascot size={190} />
                 </div>
                 {[
-                  ['¡Hola!', 'top-2 left-0', '-8deg', '0s'],
-                  ['Bonjour ✨', 'top-6 right-0', '6deg', '.6s'],
-                  ['Ciao!', 'bottom-6 left-2', '5deg', '1.2s'],
-                  ['こんにちは', 'bottom-2 right-4', '-5deg', '1.8s'],
+                  ['Hello! 👋', 'top-2 left-0', '-8deg', '0s'],
+                  ['How’s it going? ✨', 'top-6 -right-4', '6deg', '.6s'],
+                  ['Nice to meet you!', 'bottom-6 -left-6', '5deg', '1.2s'],
+                  ['Cheers! 🎉', 'bottom-2 right-2', '-5deg', '1.8s'],
                 ].map(([w, pos, r, d]) => (
                   <span
                     key={w}
@@ -169,7 +172,7 @@ export default function App() {
               <button className="btn-ghost h-12 px-5" onClick={() => setSetupOpen(true)}>
                 <SlidersHorizontal size={15} /> Customize
               </button>
-              <span className="text-xs text-muted">Hold Space to talk. No sign-up.</span>
+              <span className="text-xs text-muted">Hold Space to talk. Free, no sign-up.</span>
             </div>
 
             <div className="mt-16 animate-fade-up" style={{ animationDelay: '.2s' }}>
@@ -213,6 +216,7 @@ export default function App() {
         onClose={() => setSetupOpen(false)}
         onStart={begin}
         inSession={studio.started}
+        welcome={firstVisit && !studio.started}
         backend={backend}
         onKeyChange={() => setKeyVersion((v) => v + 1)}
       />
@@ -266,5 +270,27 @@ function EngineBadge({ backend, onClick }: { backend: Backend | null; onClick: (
       {ai ? <Cpu size={12} /> : <Globe size={12} />}
       {ai ? 'AI engine on' : 'Offline demo · add AI'}
     </button>
+  );
+}
+
+function Progress({ sessions, cards, target }: { sessions: SessionRecord[]; cards: number; target: string }) {
+  const streak = practiceStreak(sessions.map((s) => s.startedAt));
+  const minutes = Math.ceil(sessions.reduce((t, s) => t + (s.endedAt - s.startedAt), 0) / 60000);
+  if (!sessions.length)
+    return <p className="mt-4 text-sm font-bold text-accent">Practise speaking {target} — your first conversation is one tap away ✨</p>;
+  const items = [
+    [`🔥 ${streak}`, streak === 1 ? 'day streak' : 'day streak'],
+    [`💬 ${sessions.length}`, sessions.length === 1 ? 'conversation' : 'conversations'],
+    [`⏱️ ${minutes}`, 'minutes practised'],
+    [`📚 ${cards}`, cards === 1 ? 'flashcard' : 'flashcards'],
+  ];
+  return (
+    <div className="mt-5 flex flex-wrap gap-2">
+      {items.map(([v, l]) => (
+        <span key={l} className="panel !shadow-none rounded-full px-3 h-9 inline-flex items-center gap-1.5 text-sm">
+          <b className="font-extrabold">{v}</b> <span className="text-muted font-semibold">{l}</span>
+        </span>
+      ))}
+    </div>
   );
 }

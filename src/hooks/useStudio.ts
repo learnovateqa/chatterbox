@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Hint, Message, OrbState, Preferences, Recap } from '../lib/types';
 import { createEngine, type ConversationEngine } from '../ai/engine';
 import { createAudio, hasWebSpeechInput, AudioError, type SpeechInput, type SpeechOutput } from '../audio';
-import { bcp47, BOLD_MOVES, CURVEBALLS } from '../lib/catalog';
+import { speechLang, BOLD_MOVES, CURVEBALLS } from '../lib/catalog';
 import { uid } from '../lib/storage';
 
 const SILENCE_MS = 2200; // generous — nervous learners should never feel rushed
@@ -74,7 +74,7 @@ export function useStudio(prefs: Preferences, openai: boolean): StudioApi {
   // Engine is rebuilt when the settings that shape the persona change.
   const engine: ConversationEngine = useMemo(
     () => createEngine(prefs, openai),
-    [openai, prefs.targetLang, prefs.nativeLang, prefs.level, prefs.vibe, prefs.scenarioId, prefs.customScenario],
+    [openai, prefs.targetLang, prefs.accent, prefs.nativeLang, prefs.level, prefs.vibe, prefs.scenarioId, prefs.customScenario],
   );
   const engineRef = useRef(engine);
   engineRef.current = engine;
@@ -105,7 +105,7 @@ export function useStudio(prefs: Preferences, openai: boolean): StudioApi {
     };
   }, []);
 
-  const lang = () => bcp47(prefsRef.current.targetLang);
+  const lang = () => speechLang(prefsRef.current);
 
   const listen = useCallback(async () => {
     const input = audio.current?.input;

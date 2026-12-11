@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eye, Languages, Volume2, Zap, BookmarkPlus, Check } from 'lucide-react';
 import type { Correction, Message } from '../lib/types';
+import { WordPopover, type WordTarget } from './WordPopover';
 
 interface Props {
   messages: Message[];
@@ -10,10 +11,14 @@ interface Props {
   pureListening: boolean;
   onReplay: (m: Message) => void;
   onSaveCard: (front: string, back: string, note?: string) => boolean;
+  /** Enables tap-a-word dictionary lookups (English only). */
+  dictionary: boolean;
+  accent: string;
 }
 
-export function Transcript({ messages, interim, listening, thinking, pureListening, onReplay, onSaveCard }: Props) {
+export function Transcript({ messages, interim, listening, thinking, pureListening, onReplay, onSaveCard, dictionary, accent }: Props) {
   const end = useRef<HTMLDivElement>(null);
+  const [word, setWord] = useState<WordTarget | null>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, interim, thinking]);
@@ -24,7 +29,7 @@ export function Transcript({ messages, interim, listening, thinking, pureListeni
         m.role === 'event' ? (
           <StageDirection key={m.id} text={m.text} />
         ) : m.role === 'ai' ? (
-          <AiBubble key={m.id} m={m} hidden={pureListening} onReplay={() => onReplay(m)} />
+          <AiBubble key={m.id} m={m} hidden={pureListening} onReplay={() => onReplay(m)} onWord={dictionary ? setWord : undefined} />
         ) : (
           <UserBubble key={m.id} m={m} onSave={onSaveCard} />
         ),
@@ -46,6 +51,7 @@ export function Transcript({ messages, interim, listening, thinking, pureListeni
         </div>
       )}
       <div ref={end} />
+      {word && <WordPopover target={word} accent={accent} onClose={() => setWord(null)} onSave={onSaveCard} />}
     </div>
   );
 }
@@ -62,7 +68,33 @@ function StageDirection({ text }: { text: string }) {
   );
 }
 
-function AiBubble({ m, hidden, onReplay }: { m: Message; hidden: boolean; onReplay: () => void }) {
+/** Splits text into tappable words (keeps punctuation and spaces as plain text). */
+function TappableText({ text, onWord }: { text: string; onWord: (t: WordTarget) => void }) {
+  const parts = text.split(/([A-Za-z][A-Za-z'’-]*)/);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <button
+            key={i}
+            type="button"
+            className="rounded-md hover:bg-[rgb(var(--accent)/0.15)] hover:text-accent focus-visible:bg-[rgb(var(--accent)/0.15)] transition-colors cursor-help"
+            onClick={(e) => {
+              const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+              onWord({ word: p.replace(/[’']s$/, '').replace(/’/g, "'"), x: r.left + r.width / 2, y: r.bottom });
+            }}
+          >
+            {p}
+          </button>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function AiBubble({ m, hidden, onReplay, onWord }: { m: Message; hidden: boolean; onReplay: () => void; onWord?: (t: WordTarget) => void }) {
   const [peek, setPeek] = useState(false);
   const [showTr, setShowTr] = useState(false);
   const concealed = hidden && !peek;
@@ -79,6 +111,8 @@ function AiBubble({ m, hidden, onReplay }: { m: Message; hidden: boolean; onRepl
               </span>
               <span className="italic">Listen closely</span>
             </span>
+          ) : onWord ? (
+            <TappableText text={m.text} onWord={onWord} />
           ) : (
             m.text
           )}

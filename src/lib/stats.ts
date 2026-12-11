@@ -23,3 +23,21 @@ export function formatDuration(ms: number): string {
   const m = Math.floor(s / 60);
   return m ? `${m}m ${String(s % 60).padStart(2, '0')}s` : `${s}s`;
 }
+
+/** Consecutive days (ending today or yesterday) with at least one session. */
+export function practiceStreak(dates: number[], now = Date.now()): number {
+  const day = (t: number) => {
+    const d = new Date(t);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  const days = new Set(dates.map(day));
+  const DAY = 86_400_000;
+  let cursor = day(now);
+  if (!days.has(cursor)) cursor -= DAY; // today not done yet: streak still alive from yesterday
+  let n = 0;
+  while (days.has(cursor)) {
+    n++;
+    cursor = day(cursor - DAY / 2); // DST-safe step back one calendar day
+  }
+  return n;
+}

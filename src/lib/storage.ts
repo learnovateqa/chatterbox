@@ -1,4 +1,5 @@
 import type { Flashcard, Preferences, SessionRecord } from './types';
+import { guessNativeLang } from './catalog';
 
 const K = {
   prefs: 'chatterbox:prefs',
@@ -24,11 +25,12 @@ function write(key: string, value: unknown) {
 }
 
 export const DEFAULT_PREFS: Preferences = {
-  targetLang: 'es',
-  nativeLang: 'en',
-  level: 'B1',
-  vibe: 'witty',
-  scenarioId: 'cereal',
+  targetLang: 'en',
+  nativeLang: 'es',
+  accent: 'en-US',
+  level: 'A2',
+  vibe: 'warm',
+  scenarioId: 'intro',
   customScenario: '',
   speed: 1,
   handsFree: false,
@@ -38,9 +40,19 @@ export const DEFAULT_PREFS: Preferences = {
 };
 
 export const storage = {
+  /** True until the learner has saved preferences once (drives the welcome flow). */
+  isFirstVisit(): boolean {
+    try {
+      return !localStorage.getItem(K.prefs);
+    } catch {
+      return false;
+    }
+  },
   loadPrefs(): Preferences {
     const theme = read<string | null>(K.theme, null);
-    const p = { ...DEFAULT_PREFS, ...read<Partial<Preferences>>(K.prefs, {}) };
+    const saved = read<Partial<Preferences> | null>(K.prefs, null);
+    const p = { ...DEFAULT_PREFS, ...(saved ?? {}) };
+    if (!saved) p.nativeLang = guessNativeLang(p.targetLang);
     if (theme === 'light' || theme === 'dark') p.theme = theme;
     else if (!localStorage.getItem?.(K.prefs) && window.matchMedia?.('(prefers-color-scheme: light)').matches) p.theme = 'light';
     return p;

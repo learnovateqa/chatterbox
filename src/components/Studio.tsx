@@ -5,6 +5,7 @@ import type { StudioApi } from '../hooks/useStudio';
 import { Orb, OrbLabel } from './Orb';
 import { Transcript } from './Transcript';
 import { AudioError } from '../audio';
+import { speechLang } from '../lib/catalog';
 
 interface Props {
   studio: StudioApi;
@@ -132,6 +133,8 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
             pureListening={prefs.pureListening}
             onReplay={studio.replay}
             onSaveCard={onSaveCard}
+            dictionary={prefs.targetLang === 'en'}
+            accent={speechLang(prefs)}
           />
         </div>
 

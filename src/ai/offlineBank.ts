@@ -1,4 +1,5 @@
 import type { LangCode, VibeId } from '../lib/types';
+import { EN_EASY, EN_INTENTS, EN_RULES, EN_SCENES } from './offlineEnglish';
 
 /** [target-language text, English gloss] */
 type Line = [string, string];
@@ -12,9 +13,15 @@ export interface Bank {
   curveball: Line[];
   bold: Line[];
   rules: { re: RegExp; upgrade: (m: RegExpMatchArray) => string; why: string }[];
+  /** Scene-specific openers and follow-up questions (keyed by scenario id). */
+  scenes?: Record<string, { openers: Line[]; followUps: Line[] }>;
+  /** Simpler follow-ups for A1–A2. */
+  easy?: Line[];
+  /** Small-talk reactions (greetings, thanks, questions…) that replace the vibe reaction. */
+  intents?: { re: RegExp; lines: Line[] }[];
 }
 
-export const BANKS: Record<LangCode, Bank> = {
+export const BANKS: Partial<Record<LangCode, Bank>> = {
   es: {
     openers: [
       ['¡Hola! Bueno, aquí estamos. ¿Cómo quieres empezar?', 'Hi! Well, here we are. How do you want to start?'],
@@ -88,14 +95,14 @@ export const BANKS: Record<LangCode, Bank> = {
   },
   en: {
     openers: [
-      ["Hey! Right, here we are. So, how do you want to kick this off?", ''],
-      ['Oh, there you are. So — what brings you here?', ''],
+      ["Hey! Nice to meet you. So, how's your day going?", ''],
+      ['Oh, hi there! What brings you here today?', ''],
     ],
     vibe: {
-      warm: [['Oh, I love that!', ''], ['That makes total sense.', ''], ['Nice one.', '']],
-      witty: [['Ah, of course. Naturally.', ''], ['Riveting. Truly.', ''], ['Bold choice. Wrong, but bold.', '']],
-      dramatic: [['Stop. I cannot believe this!', ''], ['Oh my God, the scandal!', ''], ['You are breaking my heart right now!', '']],
-      direct: [['Okay.', ''], ['Got it.', ''], ['Fine. Next.', '']],
+      warm: [['Oh, I love that!', ''], ['That sounds lovely.', ''], ['Aw, nice one!', ''], ['That makes total sense.', ''], ['Ooh, interesting!', '']],
+      witty: [['Ah, of course. Naturally.', ''], ['Riveting. Truly.', ''], ['Bold choice. I respect it.', ''], ["Well, that's one way to do it.", ''], ['Fascinating. Go on.', '']],
+      dramatic: [['Stop. I cannot believe this!', ''], ['Oh my goodness, the drama!', ''], ['You did WHAT?', ''], ['This changes everything!', ''], ['My heart can’t take this!', '']],
+      direct: [['Okay.', ''], ['Got it.', ''], ['Right.', ''], ['Fine.', ''], ['Understood.', '']],
     },
     followUps: [
       ['And why do you think that?', ''],
@@ -103,23 +110,25 @@ export const BANKS: Record<LangCode, Bank> = {
       ['And then what happened?', ''],
       ['Seriously? Tell me more.', ''],
       ['What would you do in my shoes?', ''],
+      ['How did that make you feel?', ''],
     ],
-    stuck: [['No pressure. Easy one: yes or no?', '']],
+    stuck: [['No pressure! Easy one: yes or no?', ''], ['Take your time. Do you prefer this… or that?', '']],
     hints: [
       ['Well, to be honest…', ''],
       ["I'm not so sure about that, because…", ''],
-      ['What do you reckon?', ''],
+      ['What about you?', ''],
       ['Hang on, let me think.', ''],
-      ["You can't be serious!", ''],
+      ['Could you say that again, please?', ''],
+      ['That sounds great, but…', ''],
+      ["I'd love to, thanks!", ''],
+      ['Actually, I was wondering if…', ''],
     ],
-    curveball: [['Whoa — did you see that? What do we do now?', '']],
+    curveball: [['Whoa — did you see that? What do we do now?', ''], ["Okay… that was NOT in the plan. Any ideas?", '']],
     bold: [],
-    rules: [
-      { re: /\bi am agree\b/i, upgrade: () => 'I agree', why: '"Agree" is a verb — no "am" needed.' },
-      { re: /\b(he|she|it) don't\b/i, upgrade: (m) => `${m[1]} doesn't`, why: 'Third person singular takes "doesn\'t".' },
-      { re: /\bi have (\d+) years\b/i, upgrade: (m) => `I'm ${m[1]}`, why: 'English uses "to be" for age.' },
-      { re: /\bmake a photo\b/i, upgrade: () => 'take a photo', why: 'The collocation is "take a photo".' },
-    ],
+    rules: EN_RULES,
+    scenes: EN_SCENES,
+    easy: EN_EASY,
+    intents: EN_INTENTS,
   },
   de: {
     openers: [['Hallo! So, da sind wir. Womit fangen wir an?', 'Hi! So, here we are. What shall we start with?']],

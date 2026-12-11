@@ -1,17 +1,69 @@
-import type { Cefr, LangCode, Scenario, VibeId } from './types';
+import type { Cefr, EnglishAccent, LangCode, NativeCode, Preferences, Scenario, VibeId } from './types';
 
 export const LANGUAGES: { code: LangCode; name: string; native: string; bcp47: string }[] = [
+  { code: 'en', name: 'English', native: 'English', bcp47: 'en-US' },
   { code: 'es', name: 'Spanish', native: 'Español', bcp47: 'es-ES' },
   { code: 'fr', name: 'French', native: 'Français', bcp47: 'fr-FR' },
-  { code: 'en', name: 'English', native: 'English', bcp47: 'en-US' },
   { code: 'de', name: 'German', native: 'Deutsch', bcp47: 'de-DE' },
   { code: 'it', name: 'Italian', native: 'Italiano', bcp47: 'it-IT' },
   { code: 'pt', name: 'Portuguese', native: 'Português', bcp47: 'pt-BR' },
   { code: 'ja', name: 'Japanese', native: '日本語', bcp47: 'ja-JP' },
 ];
 
-export const langName = (c: LangCode) => LANGUAGES.find((l) => l.code === c)?.name ?? c;
-export const bcp47 = (c: LangCode) => LANGUAGES.find((l) => l.code === c)?.bcp47 ?? 'en-US';
+/** Languages for translations, hints and explanations — the learner's own language. */
+export const NATIVE_LANGUAGES: { code: NativeCode; name: string; native: string }[] = [
+  { code: 'ar', name: 'Arabic', native: 'العربية' },
+  { code: 'bn', name: 'Bengali', native: 'বাংলা' },
+  { code: 'zh', name: 'Chinese', native: '中文' },
+  { code: 'nl', name: 'Dutch', native: 'Nederlands' },
+  { code: 'en', name: 'English', native: 'English' },
+  { code: 'tl', name: 'Filipino', native: 'Filipino' },
+  { code: 'fr', name: 'French', native: 'Français' },
+  { code: 'de', name: 'German', native: 'Deutsch' },
+  { code: 'el', name: 'Greek', native: 'Ελληνικά' },
+  { code: 'hi', name: 'Hindi', native: 'हिन्दी' },
+  { code: 'id', name: 'Indonesian', native: 'Bahasa Indonesia' },
+  { code: 'it', name: 'Italian', native: 'Italiano' },
+  { code: 'ja', name: 'Japanese', native: '日本語' },
+  { code: 'ko', name: 'Korean', native: '한국어' },
+  { code: 'ms', name: 'Malay', native: 'Bahasa Melayu' },
+  { code: 'fa', name: 'Persian', native: 'فارسی' },
+  { code: 'pl', name: 'Polish', native: 'Polski' },
+  { code: 'pt', name: 'Portuguese', native: 'Português' },
+  { code: 'ro', name: 'Romanian', native: 'Română' },
+  { code: 'ru', name: 'Russian', native: 'Русский' },
+  { code: 'es', name: 'Spanish', native: 'Español' },
+  { code: 'sw', name: 'Swahili', native: 'Kiswahili' },
+  { code: 'ta', name: 'Tamil', native: 'தமிழ்' },
+  { code: 'th', name: 'Thai', native: 'ไทย' },
+  { code: 'tr', name: 'Turkish', native: 'Türkçe' },
+  { code: 'uk', name: 'Ukrainian', native: 'Українська' },
+  { code: 'ur', name: 'Urdu', native: 'اردو' },
+  { code: 'vi', name: 'Vietnamese', native: 'Tiếng Việt' },
+];
+
+export const ACCENTS: { id: EnglishAccent; flag: string; name: string }[] = [
+  { id: 'en-US', flag: '🇺🇸', name: 'American' },
+  { id: 'en-GB', flag: '🇬🇧', name: 'British' },
+  { id: 'en-AU', flag: '🇦🇺', name: 'Australian' },
+  { id: 'en-IN', flag: '🇮🇳', name: 'Indian' },
+];
+
+export const langName = (c: string) =>
+  LANGUAGES.find((l) => l.code === c)?.name ?? NATIVE_LANGUAGES.find((l) => l.code === c)?.name ?? c;
+export const bcp47 = (c: string) => LANGUAGES.find((l) => l.code === c)?.bcp47 ?? 'en-US';
+/** BCP-47 tag used for speech recognition and voices (honours the English accent choice). */
+export const speechLang = (p: Pick<Preferences, 'targetLang' | 'accent'>) => (p.targetLang === 'en' ? p.accent : bcp47(p.targetLang));
+
+/** Best guess at the learner's own language from the browser, avoiding the practice language. */
+export function guessNativeLang(target: LangCode): NativeCode {
+  const langs = typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [];
+  for (const l of langs) {
+    const code = l.toLowerCase().split('-')[0] === 'fil' ? 'tl' : l.toLowerCase().split('-')[0];
+    if (code !== target && NATIVE_LANGUAGES.some((n) => n.code === code)) return code;
+  }
+  return target === 'es' ? 'en' : 'es';
+}
 
 export const LEVELS: { id: Cefr; label: string; desc: string }[] = [
   { id: 'A1', label: 'Beginner', desc: 'Short, simple sentences. Very slow, very kind.' },
@@ -58,6 +110,78 @@ export const VIBES: { id: VibeId; name: string; tagline: string; emoji: string; 
 ];
 
 export const SCENARIOS: Scenario[] = [
+  {
+    id: 'intro',
+    emoji: '👋',
+    title: 'Introduce Yourself',
+    category: 'practical',
+    blurb: 'Name, home, job, hobbies. Perfect first chat.',
+    setup: 'You are a friendly new neighbour meeting the user for the first time in the hallway. Ask simple, warm questions about who they are: name, where they are from, work or studies, hobbies.',
+  },
+  {
+    id: 'coffee',
+    emoji: '☕',
+    title: 'Ordering at a Café',
+    category: 'practical',
+    blurb: 'Order, customise, pay, small talk.',
+    setup: 'You are a cheerful barista at a busy café. Take the user’s order, ask about size, milk and whether it is to stay or to go, then make small talk while they pay.',
+  },
+  {
+    id: 'airport',
+    emoji: '✈️',
+    title: 'At the Airport',
+    category: 'practical',
+    blurb: 'Check-in, passport control, lost luggage.',
+    setup: 'You are an airline check-in agent and then a passport control officer. Ask for documents, the purpose of the trip, how long they are staying, and about their luggage.',
+  },
+  {
+    id: 'hotel',
+    emoji: '🏨',
+    title: 'Hotel Check-In',
+    category: 'practical',
+    blurb: 'Your room, Wi-Fi, breakfast… and a problem.',
+    setup: 'You are a hotel receptionist. Check the user in, explain breakfast and Wi-Fi, and later handle a small problem with their room.',
+  },
+  {
+    id: 'restaurant',
+    emoji: '🍽️',
+    title: 'Restaurant Dinner',
+    category: 'practical',
+    blurb: 'Book, order, complain politely, split the bill.',
+    setup: 'You are a waiter at a nice restaurant. Seat the user, recommend dishes, take their order, and ask how everything is.',
+  },
+  {
+    id: 'shopping',
+    emoji: '🛍️',
+    title: 'Returning Something at a Shop',
+    category: 'practical',
+    blurb: 'Explain the problem, ask for a refund.',
+    setup: 'You are a shop assistant. The user wants to return or exchange an item. Ask what is wrong with it, whether they have the receipt, and offer options.',
+  },
+  {
+    id: 'directions',
+    emoji: '🗺️',
+    title: 'Asking for Directions',
+    category: 'practical',
+    blurb: 'Lost in a new city? Ask a local.',
+    setup: 'You are a helpful local on the street in a big city. The user is lost and needs directions. Give directions with landmarks and check they understood.',
+  },
+  {
+    id: 'phone',
+    emoji: '📞',
+    title: 'Booking an Appointment by Phone',
+    category: 'practical',
+    blurb: 'Phone calls without panic.',
+    setup: 'You are a receptionist answering the phone at a dentist’s or hair salon. Help the user book an appointment: what they need, which day and time, and their name and number.',
+  },
+  {
+    id: 'workday',
+    emoji: '🧑‍💻',
+    title: 'First Day at a New Job',
+    category: 'practical',
+    blurb: 'Meet the team, ask questions, make a friend.',
+    setup: 'You are a friendly colleague welcoming the user on their first day at work. Show them around, explain how things work, and chat about their background.',
+  },
   {
     id: 'interview',
     emoji: '💼',

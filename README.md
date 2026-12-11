@@ -15,7 +15,7 @@ npm run dev        # http://localhost:5173
 It works without any setup. With no API key, Chatterbox uses:
 
 - **Web Speech API** for speech recognition and text-to-speech (Chrome, Edge or Safari for the mic; typing works in every browser), and
-- an **offline demo engine**, a small built-in phrase bank for ES / FR / EN / DE / IT / PT / JA with a few rule-based "Natural Upgrades", so you can try the whole flow.
+- an **offline engine**: a full scene-aware English mode, plus a small phrase bank for ES / FR / DE / IT / PT / JA, so the whole flow works without a key.
 
 ### Full AI mode (OpenAI)
 
@@ -40,6 +40,23 @@ When `OPENAI_API_KEY` is set, the Vite dev/preview server mounts a small API (`s
 If TTS fails, playback falls back to `speechSynthesis` automatically.
 
 > These routes are a local development proxy with no auth or rate limiting. Before deploying publicly, put them behind your own backend.
+
+## Built for English learners
+
+- **English by default**, with an American, British, Australian or Indian accent for both the voice and speech recognition.
+- **28 native languages** for translations, hints and explanations. Your own language is detected from the browser.
+- **17 scenes**, including everyday ones: introducing yourself, café, airport, hotel, restaurant, shop returns, directions, phone bookings and a first day at work.
+- **Tap any word** in Chatterbox's replies to see its pronunciation, meaning and an example, and save it to your flashcards (uses the free [dictionaryapi.dev](https://dictionaryapi.dev)).
+- **The free offline mode is properly useful in English:** questions written for each scene, easier questions at A1–A2, natural reactions to greetings, thanks and questions, and 30+ checks for the mistakes English learners make most often:
+  - "I am agree"
+  - "I have 25 years"
+  - "since 3 years"
+  - "didn't went"
+  - "informations"
+  - "explain me"
+  - "I very like"
+  - …and more
+- **A first-visit welcome** and a **🔥 daily streak** with conversation, minute and flashcard counts.
 
 ## Features
 

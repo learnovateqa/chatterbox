@@ -1,5 +1,5 @@
 import type { Correction, Hint, Message, Preferences, Recap, TurnResult, VocabUpgrade } from '../lib/types';
-import { langName, resolveScenario, VIBES } from '../lib/catalog';
+import { ACCENTS, langName, resolveScenario, VIBES } from '../lib/catalog';
 import type { ChatLine, PromptContext } from './prompts';
 import { BANKS } from './offlineBank';
 import { computeStats, tokenize } from '../lib/stats';
@@ -18,7 +18,8 @@ export function promptContext(p: Preferences): PromptContext {
   const vibe = VIBES.find((v) => v.id === p.vibe) ?? VIBES[0];
   const sc = resolveScenario(p.scenarioId, p.customScenario);
   return {
-    targetLanguage: langName(p.targetLang),
+    targetLanguage:
+      p.targetLang === 'en' ? `${ACCENTS.find((a) => a.id === p.accent)?.name ?? 'American'} English` : langName(p.targetLang),
     nativeLanguage: langName(p.nativeLang),
     level: p.level,
     vibeName: vibe.name,
@@ -83,7 +84,13 @@ export class OfflineEngine implements ConversationEngine {
   constructor(private prefs: Preferences) {}
 
   private get bank() {
-    return BANKS[this.prefs.targetLang] ?? BANKS.en;
+    return BANKS[this.prefs.targetLang] ?? BANKS.en!;
+  }
+  private get scene() {
+    return this.bank.scenes?.[this.prefs.scenarioId];
+  }
+  private get beginner() {
+    return this.prefs.level === 'A1' || this.prefs.level === 'A2';
   }
   /** Glosses in the bank are English; only show them when that helps. */
   private gloss(en: string) {
@@ -101,12 +108,19 @@ export class OfflineEngine implements ConversationEngine {
     const b = this.bank;
     const lastUser = [...history].reverse().find((m) => m.role === 'user');
     if (!lastUser) {
-      const o = this.fresh(b.openers);
+      const o = this.scene ? this.scene.openers[this.beginner ? 0 : this.scene.openers.length - 1] : this.fresh(b.openers);
+      this.used.add(o[0]);
       return { reply: o[0], translation: this.gloss(o[1]), correction: null };
     }
     const short = tokenize(lastUser.text).length <= 2;
-    const react = this.fresh(b.vibe[this.prefs.vibe]);
-    const follow = this.fresh(short ? b.stuck : b.followUps);
+    const intent = b.intents?.find((i) => i.re.test(lastUser.text.trim()));
+    const react = this.fresh(intent ? intent.lines : b.vibe[this.prefs.vibe]);
+    // Scene questions first (they always make sense); generic ones only once those run out.
+    const unused = (l: [string, string][] = []) => l.filter((x) => !this.used.has(x[0]));
+    const sceneLeft = unused(this.scene?.followUps);
+    const generic = [...b.followUps, ...(this.beginner && b.easy ? b.easy : [])];
+    const follow =
+      short && !intent ? this.fresh(b.stuck) : sceneLeft.length ? this.fresh(sceneLeft) : this.fresh(unused(generic).length ? unused(generic) : generic);
     return {
       reply: `${react[0]} ${follow[0]}`,
       translation: this.gloss(`${react[1]} ${follow[1]}`),

@@ -3,7 +3,7 @@ import { ArrowRight, Sparkles, KeyRound, Loader2, Check } from 'lucide-react';
 import { keyStore, validateKey } from '../ai/openaiClient';
 import type { Backend } from '../hooks/useBackend';
 import type { LangCode, Preferences } from '../lib/types';
-import { CUSTOM_SCENARIO_ID, LANGUAGES, LEVELS, SCENARIOS, VIBES } from '../lib/catalog';
+import { ACCENTS, CUSTOM_SCENARIO_ID, LANGUAGES, LEVELS, NATIVE_LANGUAGES, SCENARIOS, VIBES } from '../lib/catalog';
 import { Drawer } from './Drawer';
 
 interface Props {
@@ -13,11 +13,12 @@ interface Props {
   onClose: () => void;
   onStart: () => void;
   inSession: boolean;
+  welcome?: boolean;
   backend: Backend | null;
   onKeyChange: () => void;
 }
 
-export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession, backend, onKeyChange }: Props) {
+export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession, welcome, backend, onKeyChange }: Props) {
   const initialTab = SCENARIOS.find((s) => s.id === prefs.scenarioId)?.category === 'practical' ? 'practical' : 'playful';
   const [tab, setTab] = useState<'practical' | 'playful'>(initialTab);
   const sameLang = prefs.targetLang === prefs.nativeLang;
@@ -26,7 +27,7 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
     <Drawer
       open={open}
       onClose={onClose}
-      title="Quick-start"
+      title={welcome ? 'Welcome to Chatterbox! 👋' : 'Quick-start'}
       footer={
         <div className="flex items-center gap-3">
           <p className="text-xs text-muted flex-1 leading-snug">
@@ -39,10 +40,40 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
       }
     >
       <div className="space-y-8">
+        {welcome && (
+          <div className="rounded-3xl p-4 bg-[rgb(var(--accent)/0.1)] border-[1.5px] border-[rgb(var(--accent)/0.3)] text-sm leading-relaxed">
+            <b>Let’s set you up in 20 seconds.</b> Pick the language you want to speak, your own language (for hints and tips), and how
+            confident you feel. Not sure about your level? Start with <b>A2</b> — you can change it any time.
+          </div>
+        )}
         <section className="grid grid-cols-2 gap-3">
-          <LangSelect label="I want to speak" value={prefs.targetLang} onChange={(v) => onChange({ targetLang: v })} />
-          <LangSelect label="I already speak" value={prefs.nativeLang} onChange={(v) => onChange({ nativeLang: v })} />
-          {sameLang && <p className="col-span-2 text-xs text-coral-400">Pick two different languages for translations to make sense.</p>}
+          <LangSelect
+            label="I want to speak"
+            value={prefs.targetLang}
+            options={LANGUAGES}
+            onChange={(v) => onChange({ targetLang: v as LangCode })}
+          />
+          <LangSelect label="My language" value={prefs.nativeLang} options={NATIVE_LANGUAGES} onChange={(v) => onChange({ nativeLang: v })} />
+          {sameLang && <p className="col-span-2 text-xs text-coral-400">Pick your own language here so hints and tips can be translated for you.</p>}
+          {prefs.targetLang === 'en' && (
+            <div className="col-span-2">
+              <span className="eyebrow block mb-2">Accent</span>
+              <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="English accent">
+                {ACCENTS.map((a) => (
+                  <button
+                    key={a.id}
+                    role="radio"
+                    aria-checked={prefs.accent === a.id}
+                    onClick={() => onChange({ accent: a.id })}
+                    className={`rounded-2xl py-2 border-[1.5px] text-xs font-bold transition hover:-translate-y-0.5 ${prefs.accent === a.id ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.1)]' : 'hairline'}`}
+                  >
+                    <span className="block text-xl leading-none mb-1" aria-hidden>{a.flag}</span>
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         <section>
@@ -153,14 +184,19 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
   );
 }
 
-function LangSelect({ label, value, onChange }: { label: string; value: LangCode; onChange: (v: LangCode) => void }) {
+function LangSelect({ label, value, options, onChange }: {
+  label: string;
+  value: string;
+  options: { code: string; name: string; native: string }[];
+  onChange: (v: string) => void;
+}) {
   return (
     <label className="block">
       <span className="eyebrow block mb-2">{label}</span>
-      <select className="field appearance-none cursor-pointer" value={value} onChange={(e) => onChange(e.target.value as LangCode)}>
-        {LANGUAGES.map((l) => (
+      <select className="field appearance-none cursor-pointer" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((l) => (
           <option key={l.code} value={l.code}>
-            {l.name} · {l.native}
+            {l.name === l.native ? l.name : `${l.name} · ${l.native}`}
           </option>
         ))}
       </select>
