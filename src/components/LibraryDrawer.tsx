@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { RotateCw, Trash2, Volume2 } from 'lucide-react';
+import { useEffect } from 'react';
+import { BookmarkPlus, Check, RotateCw, Trash2, Volume2 } from 'lucide-react';
+import { BUSINESS_PHRASEBOOK } from '../lib/phrasebook';
 import type { Flashcard, SessionRecord } from '../lib/types';
 import { bcp47, langName, VIBES } from '../lib/catalog';
 import { formatDuration } from '../lib/stats';
@@ -13,10 +15,16 @@ interface Props {
   onDeleteCard: (id: string) => void;
   onOpenSession: (s: SessionRecord) => void;
   onClearHistory: () => void;
+  onSaveCard: (front: string, back: string, note?: string) => boolean;
+  accent: string;
+  initialTab?: 'cards' | 'history' | 'phrases';
 }
 
-export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, onOpenSession, onClearHistory }: Props) {
-  const [tab, setTab] = useState<'cards' | 'history'>('cards');
+export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, onOpenSession, onClearHistory, onSaveCard, accent, initialTab = 'cards' }: Props) {
+  const [tab, setTab] = useState<'cards' | 'history' | 'phrases'>(initialTab);
+  useEffect(() => {
+    if (open) setTab(initialTab);
+  }, [open, initialTab]);
   return (
     <Drawer open={open} onClose={onClose} title="Your library">
       <div className="flex gap-1 mb-5">
@@ -26,9 +34,14 @@ export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, on
         <button className="chip" aria-pressed={tab === 'history'} onClick={() => setTab('history')}>
           Sessions · {sessions.length}
         </button>
+        <button className="chip" aria-pressed={tab === 'phrases'} onClick={() => setTab('phrases')}>
+          💼 Phrasebook
+        </button>
       </div>
 
-      {tab === 'cards' ? (
+      {tab === 'phrases' ? (
+        <Phrasebook accent={accent} onSave={onSaveCard} saved={new Set(cards.map((c) => c.front.toLowerCase()))} />
+      ) : tab === 'cards' ? (
         cards.length === 0 ? (
           <Empty text="Save Natural Upgrades or recap phrases and they’ll land here for review." />
         ) : (
@@ -102,4 +115,55 @@ function FlipCard({ card, onDelete }: { card: Flashcard; onDelete: () => void })
 
 function Empty({ text }: { text: string }) {
   return <p className="text-sm text-muted rounded-xl border border-dashed hairline p-6 text-center">{text}</p>;
+}
+
+function Phrasebook({ accent, onSave, saved }: { accent: string; onSave: Props['onSaveCard']; saved: Set<string> }) {
+  const [, force] = useState(0);
+  const say = (text: string) => {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text.replace(/…/g, ''));
+    u.lang = accent;
+    u.rate = 0.9;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  };
+  return (
+    <div className="space-y-6">
+      <p className="text-sm text-muted">Business English you can use in your next meeting. Tap 🔊 to hear it, then try it in a 💼 Business scene.</p>
+      {BUSINESS_PHRASEBOOK.map((g) => (
+        <section key={g.title}>
+          <h3 className="font-display text-base font-semibold mb-2">
+            {g.emoji} {g.title}
+          </h3>
+          <ul className="space-y-1.5">
+            {g.phrases.map(([p, note]) => {
+              const isSaved = saved.has(p.toLowerCase());
+              return (
+                <li key={p} className="flex items-center gap-2 rounded-2xl border-[1.5px] hairline px-3 py-2">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-bold">{p}</div>
+                    <div className="text-xs text-muted">{note}</div>
+                  </div>
+                  <button className="h-8 w-8 grid place-items-center rounded-full hover:bg-ink-500/10 text-muted hover:text-accent" onClick={() => say(p)} aria-label={`Hear "${p}"`}>
+                    <Volume2 size={14} />
+                  </button>
+                  <button
+                    className="h-8 w-8 grid place-items-center rounded-full hover:bg-ink-500/10 text-muted hover:text-accent disabled:text-sage-500"
+                    disabled={isSaved}
+                    onClick={() => {
+                      onSave(p, '—', note);
+                      force((n) => n + 1);
+                    }}
+                    aria-label={isSaved ? 'Saved' : `Save "${p}" to flashcards`}
+                  >
+                    {isSaved ? <Check size={14} /> : <BookmarkPlus size={14} />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
 }

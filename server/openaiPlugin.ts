@@ -44,7 +44,7 @@ const TASKS: AiTask[] = ['turn', 'hints', 'curveball', 'recap'];
 export function chatterboxApi(env: Record<string, string | undefined>): Plugin {
   const key = env.OPENAI_API_KEY?.trim();
   const chatModel = env.OPENAI_CHAT_MODEL || 'gpt-4o-mini';
-  const sttModel = env.OPENAI_STT_MODEL || 'whisper-1';
+  const sttModel = env.OPENAI_STT_MODEL || 'gpt-transcribe';
   const ttsModel = env.OPENAI_TTS_MODEL || 'tts-1';
   const ttsVoice = env.OPENAI_TTS_VOICE || 'alloy';
   const auth = { Authorization: `Bearer ${key}` };

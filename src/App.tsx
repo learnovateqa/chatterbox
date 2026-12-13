@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Moon, SlidersHorizontal, Sun, Cpu, Globe } from 'lucide-react';
 import type { Flashcard, Preferences, Recap, SessionRecord } from './lib/types';
 import { DEFAULT_PREFS, storage, uid } from './lib/storage';
-import { langName, LEVELS, resolveScenario, SCENARIOS, VIBES } from './lib/catalog';
+import { langName, LEVELS, resolveScenario, SCENARIOS, speechLang, VIBES } from './lib/catalog';
 import { useBackend, type Backend } from './hooks/useBackend';
 import { practiceStreak } from './lib/stats';
 import { useStudio } from './hooks/useStudio';
@@ -25,6 +25,7 @@ export default function App() {
   const [setupOpen, setSetupOpen] = useState(() => storage.isFirstVisit());
   const [firstVisit] = useState(() => storage.isFirstVisit());
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryTab, setLibraryTab] = useState<'cards' | 'history' | 'phrases'>('cards');
   const [recap, setRecap] = useState<{ recap: Recap; title: string; fromHistory?: boolean } | null>(null);
   const [startedAt, setStartedAt] = useState(0);
 
@@ -103,7 +104,10 @@ export default function App() {
             <Logo live={studio.orb === 'speaking' || studio.orb === 'listening'} />
           </button>
           <EngineBadge backend={backend} onClick={() => setSetupOpen(true)} />
-          <button className="btn-ghost h-9 w-9 px-0" onClick={() => setLibraryOpen(true)} aria-label="Library: flashcards & history" title="Library">
+          <button className="btn-ghost h-9 w-9 px-0" onClick={() => {
+              setLibraryTab('cards');
+              setLibraryOpen(true);
+            }} aria-label="Library: flashcards, history & phrasebook" title="Library">
             <BookOpen size={16} />
           </button>
           <button className="btn-ghost h-9 w-9 px-0" onClick={() => setSetupOpen(true)} aria-label="Session settings" title="Settings">
@@ -175,22 +179,44 @@ export default function App() {
               <span className="text-xs text-muted">Hold Space to talk. Free, no sign-up.</span>
             </div>
 
-            <div className="mt-16 animate-fade-up" style={{ animationDelay: '.2s' }}>
-              <div className="eyebrow mb-3">Or jump straight into a scene</div>
-              <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-thin">
-                {SCENARIOS.map((s) => (
-                  <button
-                    key={s.id}
-                    className="chip h-9 shrink-0"
-                    aria-pressed={prefs.scenarioId === s.id}
-                    onClick={() => update({ scenarioId: s.id })}
-                    title={s.blurb}
-                  >
-                    <span aria-hidden>{s.emoji}</span>
-                    {s.title}
-                  </button>
-                ))}
-              </div>
+            <div className="mt-14 space-y-6 animate-fade-up" style={{ animationDelay: '.2s' }}>
+              {([
+                ['practical', '🌍 Everyday English', 'Real-life situations, from cafés to airports.'],
+                ['business', '💼 Business English', 'Meetings, clients, negotiations — sound confident at work.'],
+                ['playful', '🎭 Just for fun', 'Improv scenes to loosen up and laugh.'],
+              ] as const).map(([cat, title, sub]) => (
+                <div key={cat}>
+                  <div className="flex items-baseline gap-2 mb-2.5">
+                    <h2 className="font-display text-lg font-semibold">{title}</h2>
+                    <span className="text-xs text-muted font-semibold hidden sm:inline">{sub}</span>
+                    {cat === 'business' && (
+                      <button
+                        className="ml-auto text-xs font-bold text-accent hover:underline shrink-0"
+                        onClick={() => {
+                          setLibraryTab('phrases');
+                          setLibraryOpen(true);
+                        }}
+                      >
+                        📖 Phrasebook
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-thin">
+                    {SCENARIOS.filter((s) => s.category === cat).map((s) => (
+                      <button
+                        key={s.id}
+                        className="chip h-9 shrink-0"
+                        aria-pressed={prefs.scenarioId === s.id}
+                        onClick={() => update({ scenarioId: s.id })}
+                        title={s.blurb}
+                      >
+                        <span aria-hidden>{s.emoji}</span>
+                        {s.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
 
             <div className="mt-16 grid sm:grid-cols-3 gap-6 border-t hairline pt-8">
@@ -231,6 +257,9 @@ export default function App() {
           setRecap({ recap: s.recap, title: s.scenarioTitle, fromHistory: true });
         }}
         onClearHistory={() => setSessions([])}
+        onSaveCard={saveCard}
+        accent={speechLang(prefs)}
+        initialTab={libraryTab}
       />
       {recap && (
         <RecapModal

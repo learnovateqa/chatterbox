@@ -10,7 +10,7 @@ import { buildMessages, type AiTask, type ChatLine, type PromptContext } from '.
 
 const KEY = 'chatterbox:openai-key';
 const API = 'https://api.openai.com/v1';
-const MODELS = { chat: 'gpt-4o-mini', stt: 'whisper-1', tts: 'tts-1', voice: 'alloy' };
+const MODELS = { chat: 'gpt-4o-mini', stt: 'gpt-transcribe', tts: 'tts-1', voice: 'alloy' };
 
 export const keyStore = {
   get(): string | null {

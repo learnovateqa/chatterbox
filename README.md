@@ -34,7 +34,7 @@ When `OPENAI_API_KEY` is set, the Vite dev/preview server mounts a small API (`s
 |---|---|---|
 | `GET /api/status` | Tells the client which engine to use | — |
 | `POST /api/ai` | `turn` / `hints` / `curveball` / `recap` tasks, JSON mode | Chat Completions (`OPENAI_CHAT_MODEL`, default `gpt-4o-mini`) |
-| `POST /api/transcribe` | Push-to-talk / VAD recordings → text | Whisper (`OPENAI_STT_MODEL`) |
+| `POST /api/transcribe` | Push-to-talk / VAD recordings → text | OpenAI transcription (`OPENAI_STT_MODEL`, default `gpt-transcribe`) |
 | `POST /api/tts` | Partner voice | OpenAI TTS (`OPENAI_TTS_MODEL`, `OPENAI_TTS_VOICE`) |
 
 If TTS fails, playback falls back to `speechSynthesis` automatically.
@@ -56,6 +56,12 @@ If TTS fails, playback falls back to `speechSynthesis` automatically.
   - "explain me"
   - "I very like"
   - …and more
+- **💼 Business English:**
+  - 11 workplace scenes: team meeting update, small talk before a meeting, client presentation, contract negotiation, telling a client about a delay, an unhappy customer, asking for a raise, pitching an idea, a video call gone wrong, a job interview and networking.
+  - Professional reactions and lifeline phrases.
+  - Business Bold Moves.
+  - Extra corrections for workplace mistakes ("make a meeting", "according to me", "assist to the meeting") and for blunt phrasing ("I want" → "I'd like", "Send me" → "Could you send me").
+  - A **Business Phrasebook** of 34 meeting phrases with audio, which you can save as flashcards.
 - **A first-visit welcome** and a **🔥 daily streak** with conversation, minute and flashcard counts.
 
 ## Features

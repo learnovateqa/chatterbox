@@ -19,8 +19,8 @@ interface Props {
 }
 
 export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession, welcome, backend, onKeyChange }: Props) {
-  const initialTab = SCENARIOS.find((s) => s.id === prefs.scenarioId)?.category === 'practical' ? 'practical' : 'playful';
-  const [tab, setTab] = useState<'practical' | 'playful'>(initialTab);
+  const cat = SCENARIOS.find((s) => s.id === prefs.scenarioId)?.category;
+  const [tab, setTab] = useState<'practical' | 'business' | 'playful'>(cat === 'business' || cat === 'playful' ? cat : 'practical');
   const sameLang = prefs.targetLang === prefs.nativeLang;
 
   return (
@@ -122,13 +122,17 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
         <section>
           <div className="flex items-center justify-between mb-3">
             <h3 className="eyebrow">Scenario deck</h3>
-            <div className="flex gap-1">
-              {(['practical', 'playful'] as const).map((t) => (
-                <button key={t} className="chip h-7" aria-pressed={tab === t} onClick={() => setTab(t)}>
-                  {t === 'practical' ? 'Practical' : 'Playful / Improv'}
-                </button>
-              ))}
-            </div>
+          </div>
+          <div className="flex gap-1 mb-3">
+            {([
+              ['practical', '🌍 Everyday'],
+              ['business', '💼 Business'],
+              ['playful', '🎭 Just for fun'],
+            ] as const).map(([t, label]) => (
+              <button key={t} className="chip h-8 flex-1 justify-center" aria-pressed={tab === t} onClick={() => setTab(t)}>
+                {label}
+              </button>
+            ))}
           </div>
           <div className="space-y-2" role="radiogroup" aria-label="Scenario">
             {SCENARIOS.filter((s) => s.category === tab).map((s) => {
@@ -301,8 +305,8 @@ function AiEngine({ backend, onKeyChange }: { backend: Backend | null; onKeyChan
           </>
         )}
         <p className="text-[11px] text-muted leading-relaxed">
-          Your key is stored only in this browser and sent directly to OpenAI — never to us. OpenAI bills usage to your account (a typical 10-minute
-          session costs a few cents). Get a key at{' '}
+          Your key is stored only in this browser and sent directly to OpenAI — never to us. OpenAI bills usage to your account — roughly 5–10 US cents per
+          10-minute conversation. Get a key at{' '}
           <a className="underline" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">
             platform.openai.com/api-keys
           </a>

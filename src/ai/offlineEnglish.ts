@@ -199,6 +199,143 @@ export const EN_SCENES: Record<string, { openers: Line[]; followUps: Line[] }> =
   },
 };
 
+Object.assign(EN_SCENES, {
+  standup: {
+    openers: L("Morning, everyone. Let's start with you — how's your project going?", "OK, let's get started. Can you give us a quick update on your work this week?"),
+    followUps: L(
+      'What did you finish this week?',
+      'Is anything blocking you right now?',
+      'When do you think it will be ready?',
+      'Do you need help from anyone on the team?',
+      'What are your priorities for next week?',
+      "So what are the action items from your side?",
+      'Any risks we should know about?',
+    ),
+  },
+  smalltalk: {
+    openers: L("Hi! Looks like we're early. How's your week going?", "Hello! Are you here for the eleven o'clock meeting too?"),
+    followUps: L(
+      'Did you have a good weekend?',
+      'Are you busy at the moment?',
+      'How was your trip here?',
+      'Which team are you in?',
+      'How long have you been with the company?',
+      'Any plans for the holidays?',
+    ),
+  },
+  'client-pitch': {
+    openers: L("Thanks for coming in. So — what are you going to show us today?", 'Good morning. We have twenty minutes. Tell me why we should work with you.'),
+    followUps: L(
+      'How is your product different from your competitors?',
+      'How much does it cost?',
+      'Can you give me an example of a client who uses it?',
+      'How long does it take to set up?',
+      'What happens if something goes wrong?',
+      "That sounds expensive. Why is it worth it?",
+      'What are the next steps if we are interested?',
+    ),
+  },
+  deal: {
+    openers: L("Thanks for meeting with us. So, let's talk about the contract.", "Good to see you. I've looked at your proposal. Shall we discuss the price?"),
+    followUps: L(
+      'What volume are you thinking of ordering?',
+      "That price is too low for us. What can you offer?",
+      'Can you pay within thirty days?',
+      'What delivery date do you need?',
+      'If we lower the price, can you sign a two-year contract?',
+      'Is that your final offer?',
+      "OK, I think we're close. Shall we summarise what we agreed?",
+    ),
+  },
+  delay: {
+    openers: L("Hi, thanks for calling. Is everything on track with our project?", 'Hello. You said you had some news about the project?'),
+    followUps: L(
+      "I see. Why is it late?",
+      'When will it be ready now?',
+      'This is a problem for us. What are you going to do about it?',
+      'Can you guarantee the new date?',
+      'Will there be any extra cost for us?',
+      'How will you make sure this does not happen again?',
+    ),
+  },
+  complaint: {
+    openers: L("Hello? Yes, I'm calling because my order arrived late AND damaged.", "Hi. I'm really not happy. My order was a week late and the box was broken."),
+    followUps: L(
+      'I ordered it three weeks ago. Why did it take so long?',
+      'So what are you going to do about it?',
+      'Can I get a refund?',
+      'How long will a replacement take?',
+      'This is the second time. Why should I order from you again?',
+      "OK… that's better. Can you send me that in an email?",
+    ),
+  },
+  raise: {
+    openers: L("Come in, have a seat. You wanted to talk to me about something?", "Hi! So, what's this meeting about?"),
+    followUps: L(
+      'What have you achieved this year?',
+      'Can you give me a specific example?',
+      'What salary did you have in mind?',
+      "The budget is tight this year. Why now?",
+      'What extra responsibilities would you take on?',
+      "Let me think about it. What if we review it in three months?",
+    ),
+  },
+  'boss-idea': {
+    openers: L("I've got five minutes. What's your idea?", "You said you had an idea? Go ahead, I'm listening."),
+    followUps: L(
+      'What problem does it solve?',
+      'How much will it cost?',
+      'How long would it take?',
+      'What are the risks?',
+      'Who else needs to be involved?',
+      'How will we measure if it works?',
+      'Can you send me a one-page summary?',
+    ),
+  },
+  'video-call': {
+    openers: L("Hi — can you hear me? I think… sorry, you're frozen.", "Hello? Hello? Sorry, I think you're on mute."),
+    followUps: L(
+      "Sorry, you broke up there. Could you say that again?",
+      'Can you share your screen?',
+      "I can't see your slides. Can you send them by email?",
+      'Sorry, my dog is barking. Where were we?',
+      'Shall we move on to the next point on the agenda?',
+      "OK, let's wrap up. Can you summarise the next steps?",
+    ),
+  },
+});
+
+/** Professional reactions for business scenes, by vibe. */
+export const EN_BUSINESS_REACTIONS: Record<'warm' | 'witty' | 'dramatic' | 'direct', Line[]> = {
+  warm: L('Thanks, that’s really helpful.', 'Great, good to hear.', 'That makes sense, thank you.', 'I appreciate that.', 'Sounds good.'),
+  witty: L('Well, that’s refreshingly honest.', 'Bold. I like it.', 'Noted — with interest.', 'Ah, the classic answer.', 'Interesting. Go on.'),
+  dramatic: L('Wow, that’s big news!', 'Oh, this changes things!', 'Now we’re talking!', 'Hold on — really?', 'That’s fantastic!'),
+  direct: L('Understood.', 'OK, noted.', 'Right.', 'Fine.', 'Clear.'),
+};
+
+export const EN_BUSINESS_HINTS: Line[] = L(
+  "Let me get back to you on that.",
+  'Could you clarify what you mean by…?',
+  "I'd like to propose…",
+  "That's a fair point. However,…",
+  'Just to make sure I understand: …',
+  'Would it be possible to…?',
+  "From our side, the main priority is…",
+  'To sum up, we agreed that…',
+  "I'll follow up with an email.",
+  'Sorry to interrupt, but…',
+);
+
+/** Extra rules only used in business scenes: correct but too blunt or informal for work. */
+export const EN_BUSINESS_RULES: Bank['rules'] = [
+  { re: /^I want (to )?/i, upgrade: (m) => `I'd like ${m[1] ?? ''}`.trimEnd(), why: '"I\'d like" sounds more polite and professional than "I want".' },
+  { re: /^(send|give|tell|show) me\b/i, upgrade: (m) => `Could you ${m[1].toLowerCase()} me`, why: 'At work, turn orders into polite questions: "Could you send me…?"' },
+  { re: /\byou must\b/i, upgrade: (m) => cap(m[0], 'you might want to'), why: '"You must" sounds like an order. Softer: "you might want to" / "could you…?"' },
+  { re: /\b(no|nope|no way)[,.!]?$/i, upgrade: () => "I'm afraid that won't be possible", why: 'A plain "no" can sound rude in business. Soften it.' },
+  { re: /\b(it's|it is) (your|the) fault\b/i, upgrade: (m) => cap(m[0], 'there seems to have been a misunderstanding'), why: 'Avoid blame in professional settings; focus on the problem.' },
+  { re: /\bASAP\b/, upgrade: () => 'as soon as possible', why: 'In speech, "as soon as possible" (or a specific date) sounds more polite than "ASAP".' },
+];
+
 export const EN_EASY: Line[] = L(
   'Do you like it? Why?',
   'Is that good or bad?',
@@ -226,6 +363,14 @@ const UNCOUNT: Record<string, string> = { informations: 'information', advices: 
 const cap = (orig: string, s: string) => (/^[A-Z]/.test(orig) ? s[0].toUpperCase() + s.slice(1) : s);
 
 export const EN_RULES: Bank['rules'] = [
+  { re: /\b(make|made|making|makes) (a|the|our|my) (meeting)\b/i, upgrade: (m) => `${{ make: 'have', made: 'had', making: 'having', makes: 'has' }[m[1].toLowerCase()]} ${m[2]} ${m[3]}`, why: 'We "have" or "hold" a meeting, not "make" one.' },
+  { re: /\b(do|did|doing|does) (a|the|some|many) (mistake|mistakes)\b/i, upgrade: (m) => `${{ do: 'make', did: 'made', doing: 'making', does: 'makes' }[m[1].toLowerCase()]} ${m[2]} ${m[3]}`, why: 'In English you "make" a mistake.' },
+  { re: /\baccording to me\b/i, upgrade: (m) => cap(m[0], 'in my opinion'), why: '"According to" is for other sources. For yourself, say "in my opinion".' },
+  { re: /\bI(?: am|'m) (working|living|studying) (here |there |at \w+ |in \w+ )?since\b/i, upgrade: (m) => `I've been ${m[1]} ${m[2] ?? ''}since`.replace('  ', ' '), why: 'With "since", use the present perfect: "I\'ve been working here since 2020".' },
+  { re: /\bassist(ed)? (to|at) (the|a|our) (meeting|conference|event|presentation)\b/i, upgrade: (m) => `attend${m[1] ?? ''} ${m[3]} ${m[4]}`, why: 'To "attend" means to go to. "Assist" means to help.' },
+  { re: /\bin the end of (the )?(month|week|year|day|meeting|quarter)\b/i, upgrade: (m) => `at the end of the ${m[2]}`, why: 'Use "at the end of" for a point in time.' },
+  { re: /\brevert back\b/i, upgrade: () => 'get back to you', why: '"Revert back" sounds unnatural to most native speakers. Say "get back to you" or "reply".' },
+  { re: /\b(on|at) the meeting\b/i, upgrade: () => 'in the meeting', why: 'You are "in" a meeting.' },
   { re: /\bI(?: am|'m) agree\b/i, upgrade: (m) => cap(m[0], 'I agree'), why: '"Agree" is a verb, so you don\'t need "am": "I agree".' },
   { re: /\b(he|she|it) don't\b/i, upgrade: (m) => `${m[1]} doesn't`, why: 'With he / she / it, use "doesn\'t".' },
   { re: /(?<!\b(?:does|did|do|can|could|will|would|should|must|might|may|doesn't|didn't|don't|won't|can't|cannot|let|make|help|to)\s)\b(he|she|it) (have(?! to\b)|go|want|like|need|live|work)\b/i, upgrade: (m) => `${m[1]} ${m[2] === 'have' ? 'has' : m[2] === 'go' ? 'goes' : m[2] + 's'}`, why: 'With he / she / it in the present, add -s to the verb (have → has).' },

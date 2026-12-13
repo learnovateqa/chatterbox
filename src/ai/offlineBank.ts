@@ -1,5 +1,5 @@
 import type { LangCode, VibeId } from '../lib/types';
-import { EN_EASY, EN_INTENTS, EN_RULES, EN_SCENES } from './offlineEnglish';
+import { EN_BUSINESS_REACTIONS, EN_BUSINESS_HINTS, EN_BUSINESS_RULES, EN_EASY, EN_INTENTS, EN_RULES, EN_SCENES } from './offlineEnglish';
 
 /** [target-language text, English gloss] */
 type Line = [string, string];
@@ -19,6 +19,10 @@ export interface Bank {
   easy?: Line[];
   /** Small-talk reactions (greetings, thanks, questions…) that replace the vibe reaction. */
   intents?: { re: RegExp; lines: Line[] }[];
+  /** Used instead of / in addition to the defaults when the scene is a business one. */
+  businessHints?: Line[];
+  businessRules?: Bank['rules'];
+  businessReactions?: Record<VibeId, Line[]>;
 }
 
 export const BANKS: Partial<Record<LangCode, Bank>> = {
@@ -129,6 +133,9 @@ export const BANKS: Partial<Record<LangCode, Bank>> = {
     scenes: EN_SCENES,
     easy: EN_EASY,
     intents: EN_INTENTS,
+    businessHints: EN_BUSINESS_HINTS,
+    businessRules: EN_BUSINESS_RULES,
+    businessReactions: EN_BUSINESS_REACTIONS,
   },
   de: {
     openers: [['Hallo! So, da sind wir. Womit fangen wir an?', 'Hi! So, here we are. What shall we start with?']],

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Hint, Message, OrbState, Preferences, Recap } from '../lib/types';
 import { createEngine, type ConversationEngine } from '../ai/engine';
 import { createAudio, hasWebSpeechInput, AudioError, type SpeechInput, type SpeechOutput } from '../audio';
-import { speechLang, BOLD_MOVES, CURVEBALLS } from '../lib/catalog';
+import { speechLang, BOLD_MOVES, BUSINESS_BOLD_MOVES, CURVEBALLS, resolveScenario } from '../lib/catalog';
 import { uid } from '../lib/storage';
 
 const SILENCE_MS = 2200; // generous — nervous learners should never feel rushed
@@ -173,7 +173,8 @@ export function useStudio(prefs: Preferences, openai: boolean): StudioApi {
       userTurns.current += 1;
       if (prefsRef.current.boldMoves && userTurns.current >= nextBold.current) {
         nextBold.current = userTurns.current + 3 + Math.round(Math.random());
-        setTimeout(() => alive.current && setBoldMove(BOLD_MOVES[Math.floor(Math.random() * BOLD_MOVES.length)]), 600);
+        const moves = resolveScenario(prefsRef.current.scenarioId, prefsRef.current.customScenario).category === 'business' ? BUSINESS_BOLD_MOVES : BOLD_MOVES;
+        setTimeout(() => alive.current && setBoldMove(moves[Math.floor(Math.random() * moves.length)]), 600);
       }
       void aiRespond('turn');
     },

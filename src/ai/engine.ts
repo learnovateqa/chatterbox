@@ -24,7 +24,11 @@ export function promptContext(p: Preferences): PromptContext {
     level: p.level,
     vibeName: vibe.name,
     vibePersona: vibe.persona,
-    scenario: `${sc.title}. ${sc.setup}`,
+    scenario:
+      `${sc.title}. ${sc.setup}` +
+      (sc.category === 'business'
+        ? ' BUSINESS ENGLISH SCENE: speak in a realistic professional register for the learner\'s level and naturally use common workplace expressions (e.g. "follow up", "action items", "touch base", "get back to you"). In corrections, also upgrade phrasing that is grammatical but sounds too blunt or informal for work (e.g. "I want" -> "I\'d like", "Send me" -> "Could you send me"). Lifeline hints should be useful professional phrases.'
+        : ''),
   };
 }
 
@@ -89,6 +93,9 @@ export class OfflineEngine implements ConversationEngine {
   private get scene() {
     return this.bank.scenes?.[this.prefs.scenarioId];
   }
+  private get business() {
+    return resolveScenario(this.prefs.scenarioId, this.prefs.customScenario).category === 'business';
+  }
   private get beginner() {
     return this.prefs.level === 'A1' || this.prefs.level === 'A2';
   }
@@ -114,7 +121,8 @@ export class OfflineEngine implements ConversationEngine {
     }
     const short = tokenize(lastUser.text).length <= 2;
     const intent = b.intents?.find((i) => i.re.test(lastUser.text.trim()));
-    const react = this.fresh(intent ? intent.lines : b.vibe[this.prefs.vibe]);
+    const vibeLines = (this.business && b.businessReactions?.[this.prefs.vibe]) || b.vibe[this.prefs.vibe];
+    const react = this.fresh(intent ? intent.lines : vibeLines);
     // Scene questions first (they always make sense); generic ones only once those run out.
     const unused = (l: [string, string][] = []) => l.filter((x) => !this.used.has(x[0]));
     const sceneLeft = unused(this.scene?.followUps);
@@ -129,7 +137,8 @@ export class OfflineEngine implements ConversationEngine {
   }
 
   private correct(text: string): Correction | null {
-    for (const rule of this.bank.rules) {
+    const rules = this.business ? [...this.bank.rules, ...(this.bank.businessRules ?? [])] : this.bank.rules;
+    for (const rule of rules) {
       const m = text.match(rule.re);
       if (m) return { original: m[0], upgrade: rule.upgrade(m), explanation: rule.why };
     }
@@ -144,7 +153,8 @@ export class OfflineEngine implements ConversationEngine {
 
   async hints(): Promise<Hint[]> {
     await wait(250);
-    const pool = [...this.bank.hints].sort(() => Math.random() - 0.5).slice(0, 3);
+    const source = this.business && this.bank.businessHints ? this.bank.businessHints : this.bank.hints;
+    const pool = [...source].sort(() => Math.random() - 0.5).slice(0, 3);
     return pool.map(([phrase, en]) => ({ phrase, translation: this.prefs.targetLang === 'en' ? '' : en }));
   }
 
@@ -153,7 +163,7 @@ export class OfflineEngine implements ConversationEngine {
     const stats = computeStats(history);
     const corrections = history.map((m) => m.correction).filter(Boolean) as Correction[];
     const upgrades: VocabUpgrade[] = corrections.slice(0, 3).map((c) => ({ instead: c.original, try: c.upgrade, translation: c.explanation }));
-    for (const [phrase, en] of this.bank.hints) {
+    for (const [phrase, en] of this.business && this.bank.businessHints ? this.bank.businessHints : this.bank.hints) {
       if (upgrades.length >= 3) break;
       upgrades.push({ instead: '—', try: phrase, translation: en });
     }

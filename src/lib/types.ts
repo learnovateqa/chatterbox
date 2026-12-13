@@ -12,7 +12,7 @@ export interface Scenario {
   id: string;
   title: string;
   emoji: string;
-  category: 'practical' | 'playful' | 'custom';
+  category: 'practical' | 'business' | 'playful' | 'custom';
   blurb: string;
   /** Who the AI plays and the setting, fed to the engine. */
   setup: string;
