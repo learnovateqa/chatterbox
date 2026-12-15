@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: pages
@@ -36,5 +37,22 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # If the repository's Pages source is still "Deploy from a branch", GitHub also runs its
+      # own "pages build and deployment" for every push, which publishes the raw source and can
+      # finish after us. Wait for it, so this built app is always the version that ends up live.
+      # (Harmless once Pages source is set to "GitHub Actions": that run then never appears.)
+      - name: Wait for GitHub's default Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            counts=$(gh api "repos/${{ github.repository }}/actions/runs?head_sha=${{ github.sha }}&per_page=50" \
+              --jq '[.workflow_runs[] | select(.name == "pages build and deployment")] | "\(length) \(map(select(.status != "completed")) | length)"')
+            total=${counts% *}; pending=${counts#* }
+            if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then echo "Default Pages build finished."; break; fi
+            if [ "$total" -eq 0 ] && [ "$i" -ge 9 ]; then echo "No default Pages build for this commit."; break; fi
+            sleep 10
+          done
+
       - id: deployment
         uses: actions/deploy-pages@v4

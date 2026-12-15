@@ -5,7 +5,9 @@ import { DEFAULT_PREFS, storage, uid } from './lib/storage';
 import { langName, LEVELS, resolveScenario, SCENARIOS, speechLang, VIBES } from './lib/catalog';
 import { useBackend, type Backend } from './hooks/useBackend';
 import { practiceStreak } from './lib/stats';
+import { dueCards } from './lib/srs';
 import { useStudio } from './hooks/useStudio';
+import { useInstallPrompt } from './hooks/useInstallPrompt';
 import { Logo, Mascot } from './components/Logo';
 import { SetupDrawer } from './components/SetupDrawer';
 import { Studio } from './components/Studio';
@@ -31,6 +33,7 @@ export default function App() {
 
   const [keyVersion, setKeyVersion] = useState(0);
   const backend = useBackend(keyVersion);
+  const install = useInstallPrompt();
   const studio = useStudio(prefs, backend === 'byok' || backend === 'server');
   const scenario = useMemo(() => resolveScenario(prefs.scenarioId, prefs.customScenario), [prefs.scenarioId, prefs.customScenario]);
 
@@ -89,7 +92,11 @@ export default function App() {
     let n = 0;
     for (const u of recap.recap.upgrades) if (saveCard(u.try, u.instead, u.translation)) n++;
     const f = recap.recap.focus;
-    if (f && saveCard(f.example, f.pattern, f.tip)) n++;
+    if (f) {
+      // "wrong → right" examples become a card that shows the right version and keeps the wrong one on the back.
+      const [wrong, right] = f.example.includes('→') ? f.example.split('→').map((x) => x.trim()) : ['—', f.example];
+      if (saveCard(right || f.example, wrong || '—', `${f.pattern}: ${f.tip}`)) n++;
+    }
     return n;
   };
 
@@ -103,6 +110,11 @@ export default function App() {
           <button onClick={() => !studio.started && setSetupOpen(false)} className="mr-auto" aria-label="Chatterbox home">
             <Logo live={studio.orb === 'speaking' || studio.orb === 'listening'} />
           </button>
+          {install && (
+            <button className="chip h-9 mr-1" onClick={install} title="Install Chatterbox on this device">
+              📲 <span className="hidden sm:inline">Install app</span>
+            </button>
+          )}
           <EngineBadge backend={backend} onClick={() => setSetupOpen(true)} />
           <button className="btn-ghost h-9 w-9 px-0" onClick={() => {
               setLibraryTab('cards');
@@ -139,7 +151,16 @@ export default function App() {
                   <span className="bg-[linear-gradient(90deg,rgb(var(--accent)),#b98cff,#8cc4ff)] bg-clip-text text-transparent">Zero textbooks.</span>
                 </h1>
                 <p className="mt-5 text-lg text-muted max-w-xl font-semibold">Unscripted AI speaking practice for adults who actually want to talk. 💬</p>
-                <Progress sessions={sessions} cards={cards.length} target={langName(prefs.targetLang)} />
+                <Progress
+                  sessions={sessions}
+                  cards={cards.length}
+                  due={dueCards(cards).length}
+                  target={langName(prefs.targetLang)}
+                  onPractise={() => {
+                    setLibraryTab('cards');
+                    setLibraryOpen(true);
+                  }}
+                />
               </div>
               <div className="hidden lg:block relative w-72 h-64" aria-hidden>
                 <div className="absolute inset-0 grid place-items-center animate-float">
@@ -258,6 +279,7 @@ export default function App() {
         }}
         onClearHistory={() => setSessions([])}
         onSaveCard={saveCard}
+        onUpdateCard={(c) => setCards((all) => all.map((x) => (x.id === c.id ? c : x)))}
         accent={speechLang(prefs)}
         initialTab={libraryTab}
       />
@@ -302,24 +324,31 @@ function EngineBadge({ backend, onClick }: { backend: Backend | null; onClick: (
   );
 }
 
-function Progress({ sessions, cards, target }: { sessions: SessionRecord[]; cards: number; target: string }) {
+function Progress({ sessions, cards, due, target, onPractise }: { sessions: SessionRecord[]; cards: number; due: number; target: string; onPractise: () => void }) {
   const streak = practiceStreak(sessions.map((s) => s.startedAt));
   const minutes = Math.ceil(sessions.reduce((t, s) => t + (s.endedAt - s.startedAt), 0) / 60000);
   if (!sessions.length)
     return <p className="mt-4 text-sm font-bold text-accent">Practise speaking {target} — your first conversation is one tap away ✨</p>;
   const items = [
-    [`🔥 ${streak}`, streak === 1 ? 'day streak' : 'day streak'],
+    [`🔥 ${streak}`, 'day streak'],
     [`💬 ${sessions.length}`, sessions.length === 1 ? 'conversation' : 'conversations'],
-    [`⏱️ ${minutes}`, 'minutes practised'],
+    [`⏱️ ${minutes}`, minutes === 1 ? 'minute practised' : 'minutes practised'],
     [`📚 ${cards}`, cards === 1 ? 'flashcard' : 'flashcards'],
+    ...(due ? [[`⏰ ${due}`, due === 1 ? 'card to practise' : 'cards to practise']] : []),
   ];
   return (
     <div className="mt-5 flex flex-wrap gap-2">
-      {items.map(([v, l]) => (
-        <span key={l} className="panel !shadow-none rounded-full px-3 h-9 inline-flex items-center gap-1.5 text-sm">
-          <b className="font-extrabold">{v}</b> <span className="text-muted font-semibold">{l}</span>
-        </span>
-      ))}
+      {items.map(([v, l]) =>
+        l.includes('to practise') ? (
+          <button key={l} onClick={onPractise} className="chip h-9 text-sm !border-[rgb(var(--accent))] !bg-[rgb(var(--accent)/0.12)]">
+            <b className="font-extrabold">{v}</b> <span className="font-semibold">{l} →</span>
+          </button>
+        ) : (
+          <span key={l} className="panel !shadow-none rounded-full px-3 h-9 inline-flex items-center gap-1.5 text-sm">
+            <b className="font-extrabold">{v}</b> <span className="text-muted font-semibold">{l}</span>
+          </span>
+        ),
+      )}
     </div>
   );
 }

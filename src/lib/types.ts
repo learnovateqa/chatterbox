@@ -89,6 +89,10 @@ export interface Flashcard {
   lang: LangCode;
   note?: string;
   createdAt: number;
+  /** Spaced-repetition box (0 = new/forgotten … 5 = well known). */
+  box?: number;
+  /** Next review time (ms). Missing = due now. */
+  due?: number;
 }
 
 /** What the conversation engine returns for one AI turn. */

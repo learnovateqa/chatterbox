@@ -62,6 +62,12 @@ If TTS fails, playback falls back to `speechSynthesis` automatically.
   - Business Bold Moves.
   - Extra corrections for workplace mistakes ("make a meeting", "according to me", "assist to the meeting") and for blunt phrasing ("I want" → "I'd like", "Send me" → "Could you send me").
   - A **Business Phrasebook** of 34 meeting phrases with audio, which you can save as flashcards.
+- **Flashcard practice with spaced repetition:**
+  - Saved cards come back just before you'd forget them: Again / Good / Easy, with intervals from 1 to 35 days.
+  - A "cards to practise" reminder appears on the home page.
+- **Installable app:**
+  - Add Chatterbox to your phone's home screen (📲 Install app in Chrome/Edge, or Share → Add to Home Screen on iPhone).
+  - It opens even without internet; voice and AI features still need a connection.
 - **A first-visit welcome** and a **🔥 daily streak** with conversation, minute and flashcard counts.
 
 ## Features
@@ -81,6 +87,10 @@ If TTS fails, playback falls back to `speechSynthesis` automatically.
 - **Library:** past sessions and their recaps, plus flip-card flashcards with audio.
 - **Persistence:** preferences, session history and flashcards are stored in `localStorage`.
 - Dark and light themes, mobile-first layout, reduced-motion support, and clear error states for a blocked or missing mic.
+
+## Deployment
+
+`.github/workflows/pages.yml` builds the app and publishes `dist/` to GitHub Pages on every push to `main`. It's best to set **Settings → Pages → Source** to **GitHub Actions**. If the source is still "Deploy from a branch", the workflow waits for GitHub's default Pages build to finish and then publishes, so the built app is always the version that ends up live.
 
 ## Project layout
 

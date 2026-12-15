@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useEffect } from 'react';
 import { BookmarkPlus, Check, RotateCw, Trash2, Volume2 } from 'lucide-react';
 import { BUSINESS_PHRASEBOOK } from '../lib/phrasebook';
+import { dueCards, mastered } from '../lib/srs';
+import { Review } from './Review';
 import type { Flashcard, SessionRecord } from '../lib/types';
 import { bcp47, langName, VIBES } from '../lib/catalog';
 import { formatDuration } from '../lib/stats';
@@ -16,15 +18,28 @@ interface Props {
   onOpenSession: (s: SessionRecord) => void;
   onClearHistory: () => void;
   onSaveCard: (front: string, back: string, note?: string) => boolean;
+  onUpdateCard: (c: Flashcard) => void;
   accent: string;
   initialTab?: 'cards' | 'history' | 'phrases';
 }
 
-export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, onOpenSession, onClearHistory, onSaveCard, accent, initialTab = 'cards' }: Props) {
+export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, onOpenSession, onClearHistory, onSaveCard, onUpdateCard, accent, initialTab = 'cards' }: Props) {
+  const [reviewing, setReviewing] = useState(false);
+  const due = dueCards(cards).length;
   const [tab, setTab] = useState<'cards' | 'history' | 'phrases'>(initialTab);
   useEffect(() => {
-    if (open) setTab(initialTab);
+    if (open) {
+      setTab(initialTab);
+      setReviewing(false);
+    }
   }, [open, initialTab]);
+
+  if (open && reviewing)
+    return (
+      <Drawer open={open} onClose={onClose} title="Practise flashcards">
+        <Review cards={cards} accent={accent} onUpdate={onUpdateCard} onExit={() => setReviewing(false)} />
+      </Drawer>
+    );
   return (
     <Drawer open={open} onClose={onClose} title="Your library">
       <div className="flex gap-1 mb-5">
@@ -43,9 +58,20 @@ export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, on
         <Phrasebook accent={accent} onSave={onSaveCard} saved={new Set(cards.map((c) => c.front.toLowerCase()))} />
       ) : tab === 'cards' ? (
         cards.length === 0 ? (
-          <Empty text="Save Natural Upgrades or recap phrases and they’ll land here for review." />
+          <Empty text="Save ✨ Natural Upgrades, words you tap, recap phrases or Phrasebook phrases — then practise them here." />
         ) : (
           <div className="grid gap-2">
+            <div className="rounded-3xl p-4 mb-2 bg-[rgb(var(--accent)/0.1)] border-[1.5px] border-[rgb(var(--accent)/0.3)] flex items-center gap-3">
+              <div className="flex-1">
+                <div className="font-display text-lg font-semibold">{due ? `${due} card${due === 1 ? '' : 's'} to practise` : 'All caught up ✨'}</div>
+                <div className="text-xs text-muted font-semibold">
+                  {mastered(cards)} of {cards.length} mastered · cards come back just before you’d forget them
+                </div>
+              </div>
+              <button className="btn-primary shrink-0" disabled={!due} onClick={() => setReviewing(true)}>
+                Practise
+              </button>
+            </div>
             {cards.map((c) => (
               <FlipCard key={c.id} card={c} onDelete={() => onDeleteCard(c.id)} />
             ))}
