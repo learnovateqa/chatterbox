@@ -177,7 +177,9 @@ function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
   const base = lang.split('-')[0];
   const exact = voices.filter((v) => v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase());
   const loose = voices.filter((v) => v.lang.toLowerCase().startsWith(base));
-  const pool = exact.length ? exact : loose;
+  // Few devices ship a Canadian voice; American is the closest match, so try it before any other English.
+  const near = lang.toLowerCase() === 'en-ca' ? voices.filter((v) => v.lang.replace('_', '-').toLowerCase() === 'en-us') : [];
+  const pool = exact.length ? exact : near.length ? near : loose;
   // Prefer the higher-quality "Natural"/"Google"/"Premium" voices where present.
   return pool.find((v) => /natural|google|premium|enhanced/i.test(v.name)) ?? pool[0];
 }

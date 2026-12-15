@@ -1,5 +1,5 @@
 import type { Flashcard, Preferences, SessionRecord } from './types';
-import { guessNativeLang } from './catalog';
+import { ACCENTS, guessNativeLang } from './catalog';
 
 const K = {
   prefs: 'chatterbox:prefs',
@@ -53,6 +53,8 @@ export const storage = {
     const saved = read<Partial<Preferences> | null>(K.prefs, null);
     const p = { ...DEFAULT_PREFS, ...(saved ?? {}) };
     if (!saved) p.nativeLang = guessNativeLang(p.targetLang);
+    // Drop accents that are no longer offered (e.g. a saved 'en-IN').
+    if (!ACCENTS.some((a) => a.id === p.accent)) p.accent = DEFAULT_PREFS.accent;
     if (theme === 'light' || theme === 'dark') p.theme = theme;
     else if (!localStorage.getItem?.(K.prefs) && window.matchMedia?.('(prefers-color-scheme: light)').matches) p.theme = 'light';
     return p;

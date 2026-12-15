@@ -43,7 +43,7 @@ If TTS fails, playback falls back to `speechSynthesis` automatically.
 
 ## Built for English learners
 
-- **English by default**, with an American, British, Australian or Indian accent for both the voice and speech recognition.
+- **English by default**, with an American, British, Canadian or Australian accent for both the voice and speech recognition.
 - **28 native languages** for translations, hints and explanations. Your own language is detected from the browser.
 - **17 scenes**, including everyday ones: introducing yourself, café, airport, hotel, restaurant, shop returns, directions, phone bookings and a first day at work.
 - **Tap any word** in Chatterbox's replies to see its pronunciation, meaning and an example, and save it to your flashcards (uses the free [dictionaryapi.dev](https://dictionaryapi.dev)).

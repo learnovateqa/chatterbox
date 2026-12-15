@@ -2,7 +2,7 @@
 export type LangCode = 'es' | 'fr' | 'en' | 'de' | 'it' | 'pt' | 'ja';
 /** Languages used for translations and explanations (ISO 639-1). */
 export type NativeCode = string;
-export type EnglishAccent = 'en-US' | 'en-GB' | 'en-AU' | 'en-IN';
+export type EnglishAccent = 'en-US' | 'en-GB' | 'en-CA' | 'en-AU';
 export type Cefr = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type VibeId = 'warm' | 'witty' | 'dramatic' | 'direct';
 export type Speed = 0.8 | 1 | 1.15;

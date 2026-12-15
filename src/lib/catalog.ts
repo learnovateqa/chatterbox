@@ -45,8 +45,8 @@ export const NATIVE_LANGUAGES: { code: NativeCode; name: string; native: string 
 export const ACCENTS: { id: EnglishAccent; flag: string; name: string }[] = [
   { id: 'en-US', flag: '🇺🇸', name: 'American' },
   { id: 'en-GB', flag: '🇬🇧', name: 'British' },
+  { id: 'en-CA', flag: '🇨🇦', name: 'Canadian' },
   { id: 'en-AU', flag: '🇦🇺', name: 'Australian' },
-  { id: 'en-IN', flag: '🇮🇳', name: 'Indian' },
 ];
 
 export const langName = (c: string) =>
