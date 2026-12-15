@@ -99,7 +99,7 @@ function AiBubble({ m, hidden, onReplay, onWord }: { m: Message; hidden: boolean
   const [showTr, setShowTr] = useState(false);
   const concealed = hidden && !peek;
   return (
-    <div className="flex animate-fade-up group">
+    <div className="flex animate-in-left group" data-tour="bubble">
       <div className="max-w-[85%]">
         <div className="panel rounded-3xl rounded-bl-lg px-4 py-2.5 text-[15px] leading-relaxed">
           {concealed ? (
@@ -141,7 +141,7 @@ function AiBubble({ m, hidden, onReplay, onWord }: { m: Message; hidden: boolean
 function UserBubble({ m, onSave }: { m: Message; onSave: Props['onSaveCard'] }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col items-end animate-fade-up">
+    <div className="flex flex-col items-end animate-in-right">
       <div className="max-w-[85%] rounded-3xl rounded-br-lg px-4 py-2.5 text-[15px] leading-relaxed text-white bg-[linear-gradient(135deg,rgb(var(--accent)),#b98cff)] shadow-[0_6px_18px_-8px_rgb(var(--accent)/.7)]">
         {m.text}
       </div>
@@ -150,7 +150,7 @@ function UserBubble({ m, onSave }: { m: Message; onSave: Props['onSaveCard'] }) 
           <button
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 h-6 text-[11px] font-semibold border border-[rgb(var(--accent)/0.4)] text-accent bg-[rgb(var(--accent)/0.08)] hover:bg-[rgb(var(--accent)/0.15)] transition animate-pop"
+            className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 h-6 text-[11px] font-bold border border-[rgb(var(--accent)/0.4)] text-accent transition hover:scale-105 animate-pop bg-[linear-gradient(110deg,rgb(var(--accent)/0.08)_35%,rgb(var(--accent)/0.28)_50%,rgb(var(--accent)/0.08)_65%)] bg-[length:200%_100%] [animation:pop_.35s_cubic-bezier(.2,.9,.3,1.3)_both,shimmer_3s_linear_infinite]"
           >
             ✨ Natural Upgrade
           </button>

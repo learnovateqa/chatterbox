@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, PartyPopper, Volume2 } from 'lucide-react';
 import type { Flashcard } from '../lib/types';
 import { dueCards, grade, nextLabel, type Grade } from '../lib/srs';
+import { Confetti } from './Confetti';
 
 /** Flashcard practice: see the phrase, say it out loud, reveal, then grade. */
 export function Review({ cards, accent, onUpdate, onExit }: {
@@ -50,8 +51,9 @@ export function Review({ cards, accent, onUpdate, onExit }: {
       </div>
 
       {!card ? (
-        <div className="text-center py-10">
-          <PartyPopper className="mx-auto text-accent" size={36} />
+        <div className="text-center py-10 animate-pop">
+          {done > 0 && <Confetti pieces={50} />}
+          <PartyPopper className="mx-auto text-accent animate-wiggle" size={36} />
           <div className="font-display text-xl font-semibold mt-3">All caught up!</div>
           <p className="text-sm text-muted mt-1">
             {done ? `You reviewed ${done} card${done === 1 ? '' : 's'}. ` : ''}New reviews will appear when they’re due.
@@ -61,7 +63,7 @@ export function Review({ cards, accent, onUpdate, onExit }: {
           </button>
         </div>
       ) : (
-        <div className="panel rounded-[2rem] p-6 text-center">
+        <div key={card.id + done} className="panel rounded-[2rem] p-6 text-center animate-in-right">
           <div className="eyebrow mb-3">Say it out loud, then check</div>
           <div className="font-display text-2xl font-semibold leading-snug">{card.front}</div>
           <button className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-accent" onClick={() => say(card.front)}>

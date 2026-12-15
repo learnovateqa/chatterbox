@@ -3,6 +3,7 @@ import { Mic, MicOff, Square, Zap, LifeBuoy, EyeOff, Eye, Keyboard, Send, X, Vol
 import type { Preferences, Speed } from '../lib/types';
 import type { StudioApi } from '../hooks/useStudio';
 import { Orb, OrbLabel } from './Orb';
+import { Tour, tourDone, type TourStep } from './Tour';
 import { Transcript } from './Transcript';
 import { AudioError } from '../audio';
 import { speechLang } from '../lib/catalog';
@@ -31,6 +32,30 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
   const [draft, setDraft] = useState('');
   const holding = useRef(false);
   const busy = orb === 'thinking' || studio.ending;
+  const [touring, setTouring] = useState(false);
+  // First conversation ever: once Chatty has said hello, start the guided tour.
+  const hasAi = studio.messages.some((m) => m.role === 'ai');
+  useEffect(() => {
+    if (!hasAi || tourDone()) return;
+    const t = setTimeout(() => setTouring(true), 1200);
+    return () => clearTimeout(t);
+  }, [hasAi]);
+  const tourSteps: TourStep[] = [
+    {
+      target: 'talk',
+      title: '🎤 Hold to talk',
+      text: prefs.handsFree
+        ? 'Tap this button and just start talking. Chatty waits until you finish.'
+        : 'Press and hold this button (or the Space bar), say something, then let go. Chatty answers out loud.',
+    },
+    { target: 'type', title: '⌨️ Prefer typing?', text: 'Tap Type to write your answer instead — perfect for quiet places.' },
+    { target: 'lifeline', title: '🛟 Stuck for words?', text: 'Tap Lifeline and Chatty suggests 3 things you could say next.' },
+    ...(prefs.targetLang === 'en'
+      ? [{ target: 'bubble', title: '👆 Tap any word', text: 'Tap a word in Chatty’s messages to see what it means and hear how to say it.' }]
+      : []),
+    { target: 'curveball', title: '⚡ Feeling brave?', text: 'Throw a curveball for a surprise plot twist. Great improv practice!' },
+    { target: 'end', title: '🎉 Finish anytime', text: 'Tap End to get your recap: your best line, new words to learn and your progress.' },
+  ];
   const [twist, setTwist] = useState<string | null>(null);
   useEffect(() => {
     if (!studio.curveball) return;
@@ -70,7 +95,7 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl flex-1 min-h-0 grid lg:grid-cols-[minmax(340px,420px)_1fr] gap-4 lg:gap-6 px-4 sm:px-6 pb-4">
+    <div className="mx-auto w-full max-w-6xl flex-1 min-h-0 grid lg:grid-cols-[minmax(340px,420px)_1fr] gap-4 lg:gap-6 px-4 sm:px-6 pb-4 animate-screen-in">
       {/* ---------- Stage ---------- */}
       <section className="flex flex-col items-center lg:justify-center gap-3 lg:gap-5 lg:py-6 min-h-0">
         <div className="w-full flex items-center justify-between lg:justify-center gap-3 lg:flex-col">
@@ -78,7 +103,7 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
             <div className="eyebrow">Now playing</div>
             <div className="font-display text-base lg:text-xl font-semibold truncate max-w-[60vw] lg:max-w-none">{scenarioTitle}</div>
           </div>
-          <button className="btn-ghost h-9 shrink-0 lg:hidden" onClick={onEnd} disabled={studio.ending}>
+          <button className="btn-ghost h-9 shrink-0 lg:hidden" data-tour="end" onClick={onEnd} disabled={studio.ending}>
             {studio.ending ? <Loader2 size={14} className="animate-spin" /> : <Square size={12} />} End
           </button>
         </div>
@@ -103,7 +128,7 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
         <div className="hidden lg:flex flex-col items-center gap-4 w-full">
           <TalkControls studio={studio} prefs={prefs} busy={busy} holding={holding} />
           <SecondaryControls prefs={prefs} onPrefs={onPrefs} />
-          <button className="btn-ghost mt-2" onClick={onEnd} disabled={studio.ending || studio.messages.length < 2}>
+          <button className="btn-ghost mt-2" data-tour="end" onClick={onEnd} disabled={studio.ending || studio.messages.length < 2}>
             {studio.ending ? <Loader2 size={14} className="animate-spin" /> : <Square size={12} />} End session & recap
           </button>
         </div>
@@ -113,6 +138,9 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
       <section className="flex flex-col min-h-0 panel rounded-[2rem] overflow-hidden">
         <div className="flex items-center gap-2 px-4 sm:px-5 h-14 border-b hairline shrink-0">
           <div className="eyebrow flex-1">Transcript</div>
+          <button className="chip h-8 w-8 justify-center !px-0" onClick={() => setTouring(true)} title="Show me how it works" aria-label="Show me how it works">
+            ?
+          </button>
           <button
             className="chip"
             aria-pressed={prefs.pureListening}
@@ -186,14 +214,14 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
 
         {/* Toolbar */}
         <div className="px-3 sm:px-4 pt-3 pb-3 flex flex-wrap items-center gap-2 border-t hairline mt-3">
-          <button className="chip" onClick={studio.throwCurveball} disabled={busy || !studio.started}>
+          <button className="chip" data-tour="curveball" onClick={studio.throwCurveball} disabled={busy || !studio.started}>
             <Zap size={13} /> <span className="sm:hidden">Curveball</span><span className="hidden sm:inline">Throw a curveball</span>
           </button>
-          <button className="chip" onClick={studio.requestHints} disabled={studio.hintsLoading || !studio.started}>
+          <button className="chip" data-tour="lifeline" onClick={studio.requestHints} disabled={studio.hintsLoading || !studio.started}>
             {studio.hintsLoading ? <Loader2 size={13} className="animate-spin" /> : <LifeBuoy size={13} />} <span className="sm:hidden">Lifeline</span><span className="hidden sm:inline">Need a lifeline</span>
           </button>
           <span className="flex-1" />
-          <button className="chip" aria-pressed={typing} onClick={() => setTyping((t) => !t)} title="Type instead of speaking">
+          <button className="chip" data-tour="type" aria-pressed={typing} onClick={() => setTyping((t) => !t)} title="Type instead of speaking">
             <Keyboard size={13} />
             <span className="hidden sm:inline">Type</span>
           </button>
@@ -227,6 +255,7 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
           <SecondaryControls prefs={prefs} onPrefs={onPrefs} />
         </div>
       </section>
+      {touring && <Tour steps={tourSteps} onClose={() => setTouring(false)} />}
     </div>
   );
 }
@@ -240,6 +269,8 @@ function TalkControls({ studio, prefs, busy, holding, compact }: {
 }) {
   const listening = studio.orb === 'listening';
   const disabled = !studio.canSpeak || busy;
+  // It's the learner's turn: the partner has spoken and is now waiting.
+  const yourTurn = !disabled && studio.orb === 'idle' && studio.messages.at(-1)?.role === 'ai';
   const size = compact ? 'h-16 w-16' : 'h-20 w-20';
 
   const ptt = {
@@ -263,16 +294,24 @@ function TalkControls({ studio, prefs, busy, holding, compact }: {
 
   return (
     <div className="flex flex-col items-center gap-2">
+      <div className="relative grid place-items-center" data-tour="talk">
+        {/* Sound-wave rings while listening; a soft "your turn" pulse when it's the learner's go. */}
+        {listening &&
+          [0, 0.6, 1.2].map((d) => (
+            <span key={d} className={`absolute ${size} rounded-full bg-sage-400 animate-ring`} style={{ animationDelay: `${d}s` }} aria-hidden />
+          ))}
+        {yourTurn && <span className={`absolute ${size} rounded-full bg-[rgb(var(--accent))] animate-ring`} style={{ animationDuration: '2.4s' }} aria-hidden />}
       <button
         {...(prefs.handsFree ? { onClick: studio.toggleHandsFreeListening } : ptt)}
         disabled={disabled}
         aria-pressed={listening}
         aria-label={!studio.canSpeak ? 'Voice input unavailable' : prefs.handsFree ? (listening ? 'Stop listening' : 'Start hands-free listening') : 'Hold to talk'}
         className={`relative ${size} rounded-full grid place-items-center transition touch-none select-none disabled:opacity-40
-          ${listening ? 'bg-sage-400 text-white scale-110 shadow-[0_0_0_10px_rgba(134,223,189,.25)]' : 'text-white hover:scale-[1.06] hover:-rotate-3 shadow-[0_8px_0_-1px_rgb(var(--accent)/.35),0_14px_30px_-10px_rgb(var(--accent)/.8)] bg-[linear-gradient(135deg,rgb(var(--accent)),#b98cff)]'}`}
+          ${yourTurn ? 'animate-breathe' : ''} ${listening ? 'bg-sage-400 text-white scale-110 shadow-[0_0_0_10px_rgba(134,223,189,.25)]' : 'text-white hover:scale-[1.06] hover:-rotate-3 shadow-[0_8px_0_-1px_rgb(var(--accent)/.35),0_14px_30px_-10px_rgb(var(--accent)/.8)] bg-[linear-gradient(135deg,rgb(var(--accent)),#b98cff)]'}`}
       >
         {!studio.canSpeak ? <MicOff size={24} /> : prefs.handsFree ? <Radio size={24} /> : <Mic size={24} />}
       </button>
+      </div>
       <div className="text-xs text-muted text-center">
         {!studio.canSpeak
           ? 'Voice input not supported here — type instead'

@@ -138,10 +138,13 @@ export default function App() {
       {studio.started ? (
         <Studio studio={studio} prefs={prefs} onPrefs={update} scenarioTitle={scenario.title} onEnd={endSession} onSaveCard={saveCard} />
       ) : (
-        <main className="flex-1 overflow-y-auto">
+        <main className="flex-1 overflow-y-auto animate-screen-in">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-10 sm:pt-20 pb-16">
             <div className="relative grid lg:grid-cols-[1fr_auto] items-center gap-6">
               <div className="max-w-3xl animate-fade-up">
+                <div className="lg:hidden mb-3 animate-pop">
+                  <Mascot size={76} bob />
+                </div>
                 <div className="inline-flex items-center gap-2 rounded-full panel !shadow-none px-3 h-8 text-xs font-extrabold text-muted mb-5">
                   <span className="h-2 w-2 rounded-full bg-sage-400 animate-pulse" /> Unscripted speaking practice
                 </div>
@@ -164,7 +167,7 @@ export default function App() {
               </div>
               <div className="hidden lg:block relative w-72 h-64" aria-hidden>
                 <div className="absolute inset-0 grid place-items-center animate-float">
-                  <Mascot size={190} />
+                  <Mascot size={190} bob />
                 </div>
                 {[
                   ['Hello! 👋', 'top-2 left-0', '-8deg', '0s'],
@@ -345,7 +348,14 @@ function Progress({ sessions, cards, due, target, onPractise }: { sessions: Sess
           </button>
         ) : (
           <span key={l} className="panel !shadow-none rounded-full px-3 h-9 inline-flex items-center gap-1.5 text-sm">
-            <b className="font-extrabold">{v}</b> <span className="text-muted font-semibold">{l}</span>
+            {l === 'day streak' && streak > 0 ? (
+              <b className="font-extrabold">
+                <span className="inline-block animate-flicker">🔥</span> {streak}
+              </b>
+            ) : (
+              <b className="font-extrabold">{v}</b>
+            )}{' '}
+            <span className="text-muted font-semibold">{l}</span>
           </span>
         ),
       )}

@@ -73,3 +73,14 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* Guided-tour highlight on the current control. */
+.tour-spot {
+  position: relative;
+  z-index: 54;
+  border-radius: 999px;
+  animation: spotlight 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot { box-shadow: 0 0 0 4px rgb(var(--accent) / 0.6); }
+}
