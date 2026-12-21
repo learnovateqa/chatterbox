@@ -3,7 +3,7 @@ import { hasWebSpeechInput, WebSpeechInput, WebSpeechOutput } from './webSpeech'
 import { OpenAITTSOutput, WhisperInput } from './openaiAudio';
 
 export * from './types';
-export { hasWebSpeechInput, hasWebSpeechOutput } from './webSpeech';
+export { hasWebSpeechInput, hasWebSpeechOutput, setPreferredVoice, voicesFor, sayQuick } from './webSpeech';
 
 /**
  * Pick the best available providers. OpenAI (Whisper + TTS) wins when the

@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { sayQuick } from '../audio';
 import { useEffect } from 'react';
 import { BookmarkPlus, Check, RotateCw, Trash2, Volume2 } from 'lucide-react';
 import { BUSINESS_PHRASEBOOK } from '../lib/phrasebook';
 import { dueCards, mastered } from '../lib/srs';
 import { Review } from './Review';
-import type { Flashcard, SessionRecord } from '../lib/types';
+import type { Cefr, Flashcard, SessionRecord } from '../lib/types';
+import { ProgressPanel } from './ProgressPanel';
 import { bcp47, langName, VIBES } from '../lib/catalog';
 import { formatDuration } from '../lib/stats';
 import { Drawer } from './Drawer';
@@ -20,13 +22,15 @@ interface Props {
   onSaveCard: (front: string, back: string, note?: string) => boolean;
   onUpdateCard: (c: Flashcard) => void;
   accent: string;
-  initialTab?: 'cards' | 'history' | 'phrases';
+  initialTab?: 'cards' | 'history' | 'phrases' | 'progress';
+  level: Cefr;
+  onLevelUp: (l: Cefr) => void;
 }
 
-export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, onOpenSession, onClearHistory, onSaveCard, onUpdateCard, accent, initialTab = 'cards' }: Props) {
+export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, onOpenSession, onClearHistory, onSaveCard, onUpdateCard, accent, initialTab = 'cards', level, onLevelUp }: Props) {
   const [reviewing, setReviewing] = useState(false);
   const due = dueCards(cards).length;
-  const [tab, setTab] = useState<'cards' | 'history' | 'phrases'>(initialTab);
+  const [tab, setTab] = useState<'cards' | 'history' | 'phrases' | 'progress'>(initialTab);
   useEffect(() => {
     if (open) {
       setTab(initialTab);
@@ -42,7 +46,10 @@ export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, on
     );
   return (
     <Drawer open={open} onClose={onClose} title="Your library">
-      <div className="flex gap-1 mb-5">
+      <div className="flex flex-wrap gap-1 mb-5">
+        <button className="chip" aria-pressed={tab === 'progress'} onClick={() => setTab('progress')}>
+          📈 Progress
+        </button>
         <button className="chip" aria-pressed={tab === 'cards'} onClick={() => setTab('cards')}>
           Flashcards · {cards.length}
         </button>
@@ -54,7 +61,9 @@ export function LibraryDrawer({ open, onClose, sessions, cards, onDeleteCard, on
         </button>
       </div>
 
-      {tab === 'phrases' ? (
+      {tab === 'progress' ? (
+        <ProgressPanel sessions={sessions} level={level} onLevelUp={onLevelUp} />
+      ) : tab === 'phrases' ? (
         <Phrasebook accent={accent} onSave={onSaveCard} saved={new Set(cards.map((c) => c.front.toLowerCase()))} />
       ) : tab === 'cards' ? (
         cards.length === 0 ? (
@@ -106,10 +115,7 @@ function FlipCard({ card, onDelete }: { card: Flashcard; onDelete: () => void })
   const [flipped, setFlipped] = useState(false);
   const say = () => {
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(card.front);
-    u.lang = bcp47(card.lang);
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    sayQuick(card.front, bcp47(card.lang), 1);
   };
   return (
     <div className="rounded-xl border hairline p-3.5 group">
@@ -147,11 +153,7 @@ function Phrasebook({ accent, onSave, saved }: { accent: string; onSave: Props['
   const [, force] = useState(0);
   const say = (text: string) => {
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(text.replace(/…/g, ''));
-    u.lang = accent;
-    u.rate = 0.9;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    sayQuick(text.replace(/…/g, ''), accent);
   };
   return (
     <div className="space-y-6">

@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { ArrowRight, Sparkles, KeyRound, Loader2, Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { sayQuick, voicesFor } from '../audio';
+import { ArrowRight, Sparkles, KeyRound, Loader2, Check, Play } from 'lucide-react';
 import { keyStore, validateKey } from '../ai/openaiClient';
 import type { Backend } from '../hooks/useBackend';
 import type { LangCode, Preferences } from '../lib/types';
-import { ACCENTS, CUSTOM_SCENARIO_ID, LANGUAGES, LEVELS, NATIVE_LANGUAGES, SCENARIOS, VIBES } from '../lib/catalog';
+import { speechLang, ACCENTS, CUSTOM_SCENARIO_ID, LANGUAGES, LEVELS, NATIVE_LANGUAGES, SCENARIOS, VIBES } from '../lib/catalog';
 import { Drawer } from './Drawer';
 
 interface Props {
@@ -172,6 +173,8 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
           </div>
         </section>
 
+        <VoicePicker prefs={prefs} onChange={onChange} />
+
         <AiEngine backend={backend} onKeyChange={onKeyChange} />
 
         <section>
@@ -231,7 +234,9 @@ function AiEngine({ backend, onKeyChange }: { backend: Backend | null; onKeyChan
   const [draft, setDraft] = useState('');
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [showOpenAi, setShowOpenAi] = useState(false);
   const saved = keyStore.get();
+  const provider = keyStore.provider();
 
   const save = async () => {
     setChecking(true);
@@ -245,17 +250,19 @@ function AiEngine({ backend, onKeyChange }: { backend: Backend | null; onKeyChan
   };
 
   return (
-    <section>
+    <section id="ai-engine">
       <h3 className="eyebrow mb-3 flex items-center gap-1.5">
-        <KeyRound size={12} /> AI engine
+        <KeyRound size={12} /> Chatty’s brain
       </h3>
-      <div className="rounded-xl border hairline p-4 space-y-3">
+      <div className="rounded-3xl border-[1.5px] hairline p-4 space-y-3">
         {saved ? (
           <div className="flex items-center gap-3">
-            <Check size={16} className="text-sage-500 shrink-0" />
+            <Check size={18} className="text-sage-500 shrink-0" />
             <div className="flex-1 text-sm">
-              <div className="font-medium">Full AI is on</div>
-              <div className="text-xs text-muted">Using your OpenAI key ••••{saved.slice(-4)}</div>
+              <div className="font-bold">Smart AI is on 🎉</div>
+              <div className="text-xs text-muted">
+                {provider === 'gemini' ? 'Google Gemini (free key)' : 'OpenAI (your key)'} ••••{saved.slice(-4)}
+              </div>
             </div>
             <button
               className="text-xs text-muted hover:text-coral-400"
@@ -269,14 +276,35 @@ function AiEngine({ backend, onKeyChange }: { backend: Backend | null; onKeyChan
           </div>
         ) : backend === 'server' ? (
           <p className="text-sm">
-            <span className="font-medium">Full AI is on</span> <span className="text-muted">via this server’s OpenAI key.</span>
+            <span className="font-bold">Smart AI is on</span> <span className="text-muted">via this server’s OpenAI key.</span>
           </p>
         ) : (
           <>
-            <p className="text-sm text-muted leading-relaxed">
-              You’re on the free <span className="text-[rgb(var(--fg))] font-medium">offline demo</span> (canned replies). Paste an OpenAI API key for real,
-              unscripted AI conversations, natural voices and smarter corrections.
+            <p className="text-sm leading-relaxed">
+              Chatty is in <b>basic mode</b>: it uses ready-made replies, so it can’t really understand everything you say.
+              <br />
+              <b>Turn on smart AI for free</b> in about 2 minutes:
             </p>
+            <ol className="text-sm space-y-2 list-none">
+              <li className="flex gap-2">
+                <span className="h-6 w-6 shrink-0 rounded-full bg-accent text-white grid place-items-center text-xs font-extrabold">1</span>
+                <span>
+                  Open{' '}
+                  <a className="underline font-bold text-[rgb(var(--accent))]" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+                    Google AI Studio
+                  </a>{' '}
+                  and sign in with any Google (Gmail) account.
+                </span>
+              </li>
+              <li className="flex gap-2">
+                <span className="h-6 w-6 shrink-0 rounded-full bg-accent text-white grid place-items-center text-xs font-extrabold">2</span>
+                <span>Tap <b>Create API key</b>, then <b>Copy</b>. It’s free, with no card needed.</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="h-6 w-6 shrink-0 rounded-full bg-accent text-white grid place-items-center text-xs font-extrabold">3</span>
+                <span>Paste it here and tap <b>Turn on</b>.</span>
+              </li>
+            </ol>
             <form
               className="flex gap-2"
               onSubmit={(e) => {
@@ -289,30 +317,89 @@ function AiEngine({ backend, onKeyChange }: { backend: Backend | null; onKeyChan
                 autoComplete="off"
                 spellCheck={false}
                 className="field font-mono text-xs"
-                placeholder="sk-…"
+                placeholder={showOpenAi ? 'AIza… or sk-…' : 'Paste your key (AIza…)'}
                 value={draft}
                 onChange={(e) => {
                   setDraft(e.target.value);
                   setErr(null);
                 }}
-                aria-label="OpenAI API key"
+                aria-label="AI key"
               />
               <button className="btn-primary h-11 shrink-0" disabled={!draft.trim() || checking}>
-                {checking ? <Loader2 size={14} className="animate-spin" /> : 'Save'}
+                {checking ? <Loader2 size={14} className="animate-spin" /> : 'Turn on'}
               </button>
             </form>
+            {checking && <p className="text-xs text-muted">Checking your key… this takes a few seconds.</p>}
             {err && <p className="text-xs text-coral-400">{err}</p>}
           </>
         )}
         <p className="text-[11px] text-muted leading-relaxed">
-          Your key is stored only in this browser and sent directly to OpenAI — never to us. OpenAI bills usage to your account — roughly 5–10 US cents per
-          10-minute conversation. Get a key at{' '}
-          <a className="underline" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">
-            platform.openai.com/api-keys
-          </a>
-          .
+          Your key is saved only on this device and sent straight to Google or OpenAI, never to us. Google’s free keys have a daily limit; if it’s reached,
+          Chatty switches to basic replies until it resets. Google may use free-tier chats to improve its products, so don’t share private details.
         </p>
+        {!saved && (
+          <details open={showOpenAi} onToggle={(e) => setShowOpenAi((e.target as HTMLDetailsElement).open)} className="text-[11px] text-muted">
+            <summary className="cursor-pointer font-bold">Have an OpenAI key instead?</summary>
+            <p className="mt-1 leading-relaxed">
+              Paste it in the same box. OpenAI also gives a more natural voice and better listening, and charges your account roughly 5–10 US cents per 10-minute
+              conversation. Get one at{' '}
+              <a className="underline" href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">
+                platform.openai.com/api-keys
+              </a>
+              .
+            </p>
+          </details>
+        )}
       </div>
+    </section>
+  );
+}
+
+const SAMPLE = "Hi! I'm Chatty. Let's practise speaking together. How was your day?";
+
+function VoicePicker({ prefs, onChange }: { prefs: Preferences; onChange: (p: Partial<Preferences>) => void }) {
+  const lang = speechLang(prefs);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => voicesFor(lang));
+  useEffect(() => {
+    const load = () => setVoices(voicesFor(lang));
+    load();
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.addEventListener('voiceschanged', load);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
+  }, [lang]);
+  if (!('speechSynthesis' in window)) return null;
+  const current = voices.some((v) => v.name === prefs.voiceName) ? prefs.voiceName : '';
+  const label = (v: SpeechSynthesisVoice) =>
+    `${/natural|neural|premium|enhanced|siri|google/i.test(v.name) ? '⭐ ' : ''}${v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s+Online \(Natural\)/, ' (Natural)')} · ${v.lang.replace('_', '-')}`;
+  return (
+    <section>
+      <h3 className="eyebrow mb-3">Chatty’s voice</h3>
+      <div className="flex gap-2">
+        <select
+          className="field appearance-none cursor-pointer"
+          value={current}
+          onChange={(e) => {
+            onChange({ voiceName: e.target.value });
+            sayQuick(SAMPLE, lang, prefs.speed);
+          }}
+          aria-label="Chatty's voice"
+        >
+          <option value="">✨ Best voice on this device</option>
+          {voices.map((v) => (
+            <option key={v.name} value={v.name}>
+              {label(v)}
+            </option>
+          ))}
+        </select>
+        <button className="btn-ghost h-11 shrink-0" onClick={() => sayQuick(SAMPLE, lang, prefs.speed)} aria-label="Test voice">
+          <Play size={14} /> Test
+        </button>
+      </div>
+      <p className="text-[11px] text-muted leading-relaxed mt-2">
+        Voices come from your device, and ⭐ ones sound the most natural. Robotic? On a computer, open Chatterbox in <b>Microsoft Edge</b> for its free
+        “Natural” voices. On iPhone, go to Settings → Accessibility → Spoken Content → Voices → English and download an <b>Enhanced</b> voice. On Android,
+        install <b>Speech Recognition &amp; Synthesis by Google</b>.
+      </p>
     </section>
   );
 }

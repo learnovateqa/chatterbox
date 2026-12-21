@@ -30,6 +30,8 @@ export interface Preferences {
   handsFree: boolean;
   pureListening: boolean;
   boldMoves: boolean;
+  /** Browser voice name for Chatty ('' = best available). */
+  voiceName: string;
   theme: 'dark' | 'light';
 }
 

@@ -3,7 +3,8 @@ import { ArrowRight, BookOpen, Moon, SlidersHorizontal, Sun, Cpu, Globe } from '
 import type { Flashcard, Preferences, Recap, SessionRecord } from './lib/types';
 import { DEFAULT_PREFS, storage, uid } from './lib/storage';
 import { langName, LEVELS, resolveScenario, SCENARIOS, speechLang, VIBES } from './lib/catalog';
-import { useBackend, type Backend } from './hooks/useBackend';
+import { setPreferredVoice } from './audio';
+import { useBackend, smartAi, openaiAudio, type Backend } from './hooks/useBackend';
 import { practiceStreak } from './lib/stats';
 import { dueCards } from './lib/srs';
 import { useStudio } from './hooks/useStudio';
@@ -12,6 +13,7 @@ import { Logo, Mascot } from './components/Logo';
 import { SetupDrawer } from './components/SetupDrawer';
 import { Studio } from './components/Studio';
 import { RecapModal } from './components/RecapModal';
+import { sessionPoint, winsVsLastTime } from './lib/progress';
 import { LibraryDrawer } from './components/LibraryDrawer';
 
 export default function App() {
@@ -25,16 +27,21 @@ export default function App() {
   const [sessions, setSessions] = useState<SessionRecord[]>(() => storage.loadSessions());
   const [cards, setCards] = useState<Flashcard[]>(() => storage.loadCards());
   const [setupOpen, setSetupOpen] = useState(() => storage.isFirstVisit());
+  /** Open Settings scrolled to "Chatty's brain" (the free AI key). */
+  const openAiSettings = () => {
+    setSetupOpen(true);
+    setTimeout(() => document.getElementById('ai-engine')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+  };
   const [firstVisit] = useState(() => storage.isFirstVisit());
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [libraryTab, setLibraryTab] = useState<'cards' | 'history' | 'phrases'>('cards');
-  const [recap, setRecap] = useState<{ recap: Recap; title: string; fromHistory?: boolean } | null>(null);
+  const [libraryTab, setLibraryTab] = useState<'cards' | 'history' | 'phrases' | 'progress'>('cards');
+  const [recap, setRecap] = useState<{ recap: Recap; title: string; fromHistory?: boolean; wins?: string[] } | null>(null);
   const [startedAt, setStartedAt] = useState(0);
 
   const [keyVersion, setKeyVersion] = useState(0);
   const backend = useBackend(keyVersion);
   const install = useInstallPrompt();
-  const studio = useStudio(prefs, backend === 'byok' || backend === 'server');
+  const studio = useStudio(prefs, smartAi(backend), openaiAudio(backend));
   const scenario = useMemo(() => resolveScenario(prefs.scenarioId, prefs.customScenario), [prefs.scenarioId, prefs.customScenario]);
 
   useEffect(() => {
@@ -42,6 +49,7 @@ export default function App() {
     document.documentElement.classList.toggle('dark', prefs.theme === 'dark');
   }, [prefs]);
   useEffect(() => storage.saveSessions(sessions), [sessions]);
+  useEffect(() => setPreferredVoice(prefs.voiceName), [prefs.voiceName]);
   useEffect(() => storage.saveCards(cards), [cards]);
 
   const update = useCallback((p: Partial<Preferences>) => setPrefs((prev) => ({ ...prev, ...p })), []);
@@ -79,7 +87,8 @@ export default function App() {
       recap: r,
     };
     if (r.turns > 0) setSessions((s) => [record, ...s]);
-    setRecap({ recap: r, title: scenario.title });
+    const prev = sessions.find((s) => s.recap.turns > 0);
+    setRecap({ recap: r, title: scenario.title, wins: r.turns > 0 && prev ? winsVsLastTime(sessionPoint(prev), sessionPoint(record)) : undefined });
   };
 
   const closeRecap = () => {
@@ -115,7 +124,7 @@ export default function App() {
               📲 <span className="hidden sm:inline">Install app</span>
             </button>
           )}
-          <EngineBadge backend={backend} onClick={() => setSetupOpen(true)} />
+          <EngineBadge backend={backend} onClick={openAiSettings} />
           <button className="btn-ghost h-9 w-9 px-0" onClick={() => {
               setLibraryTab('cards');
               setLibraryOpen(true);
@@ -136,7 +145,16 @@ export default function App() {
       </header>
 
       {studio.started ? (
-        <Studio studio={studio} prefs={prefs} onPrefs={update} scenarioTitle={scenario.title} onEnd={endSession} onSaveCard={saveCard} />
+        <Studio
+          studio={studio}
+          prefs={prefs}
+          onPrefs={update}
+          scenarioTitle={scenario.title}
+          onEnd={endSession}
+          onSaveCard={saveCard}
+          basicMode={backend !== null && !smartAi(backend)}
+          onOpenAi={openAiSettings}
+        />
       ) : (
         <main className="flex-1 overflow-y-auto animate-screen-in">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-10 sm:pt-20 pb-16">
@@ -161,6 +179,10 @@ export default function App() {
                   target={langName(prefs.targetLang)}
                   onPractise={() => {
                     setLibraryTab('cards');
+                    setLibraryOpen(true);
+                  }}
+                  onProgress={() => {
+                    setLibraryTab('progress');
                     setLibraryOpen(true);
                   }}
                 />
@@ -202,6 +224,20 @@ export default function App() {
               </button>
               <span className="text-xs text-muted">Hold Space to talk. Free, no sign-up.</span>
             </div>
+
+            {backend !== null && !smartAi(backend) && (
+              <button
+                onClick={openAiSettings}
+                className="mt-5 w-full sm:w-auto text-left flex items-center gap-3 rounded-3xl px-4 py-3 bg-butter-300/20 border-[1.5px] border-butter-400/50 hover:-translate-y-0.5 transition animate-fade-up"
+                style={{ animationDelay: '.17s' }}
+              >
+                <span className="text-2xl" aria-hidden>🧠</span>
+                <span className="text-sm">
+                  <b>Make Chatty smarter, free.</b>{' '}
+                  <span className="text-muted">Right now it uses ready-made replies. Add a free Google key (2 minutes) so it really understands you →</span>
+                </span>
+              </button>
+            )}
 
             <div className="mt-14 space-y-6 animate-fade-up" style={{ animationDelay: '.2s' }}>
               {([
@@ -285,6 +321,11 @@ export default function App() {
         onUpdateCard={(c) => setCards((all) => all.map((x) => (x.id === c.id ? c : x)))}
         accent={speechLang(prefs)}
         initialTab={libraryTab}
+        level={prefs.level}
+        onLevelUp={(l) => {
+          update({ level: l });
+          setLibraryOpen(false);
+        }}
       />
       {recap && (
         <RecapModal
@@ -296,6 +337,7 @@ export default function App() {
             begin();
           }}
           onSaveAll={saveAllFromRecap}
+          wins={recap.wins}
         />
       )}
     </div>
@@ -314,20 +356,20 @@ function SetupTile({ label, value, sub, onClick }: { label: string; value: strin
 
 function EngineBadge({ backend, onClick }: { backend: Backend | null; onClick: () => void }) {
   if (backend === null) return null;
-  const ai = backend !== 'offline';
+  const ai = smartAi(backend);
   return (
     <button
       onClick={onClick}
       className="hidden sm:inline-flex items-center gap-1.5 mr-1 text-[11px] text-muted rounded-full border hairline px-2.5 h-7 hover:text-[rgb(var(--fg))] transition"
-      title={ai ? 'Full AI: OpenAI chat, Whisper and voice' : 'Canned demo replies. Add your OpenAI key in Settings for real AI conversations.'}
+      title={ai ? (backend === 'gemini' ? 'Smart AI: Google Gemini (free key)' : 'Smart AI: OpenAI chat, transcription and voice') : 'Practice replies. Add a free Google Gemini key in Settings for real AI conversations.'}
     >
       {ai ? <Cpu size={12} /> : <Globe size={12} />}
-      {ai ? 'AI engine on' : 'Offline demo · add AI'}
+      {ai ? 'Smart AI on' : 'Basic mode · add free AI'}
     </button>
   );
 }
 
-function Progress({ sessions, cards, due, target, onPractise }: { sessions: SessionRecord[]; cards: number; due: number; target: string; onPractise: () => void }) {
+function Progress({ sessions, cards, due, target, onPractise, onProgress }: { sessions: SessionRecord[]; cards: number; due: number; target: string; onPractise: () => void; onProgress: () => void }) {
   const streak = practiceStreak(sessions.map((s) => s.startedAt));
   const minutes = Math.ceil(sessions.reduce((t, s) => t + (s.endedAt - s.startedAt), 0) / 60000);
   if (!sessions.length)
@@ -359,6 +401,9 @@ function Progress({ sessions, cards, due, target, onPractise }: { sessions: Sess
           </span>
         ),
       )}
+      <button onClick={onProgress} className="chip h-9 text-sm !border-sage-400/60 !bg-sage-400/15">
+        <b className="font-extrabold">📈</b> <span className="font-semibold">See my progress →</span>
+      </button>
     </div>
   );
 }

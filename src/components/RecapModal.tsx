@@ -10,9 +10,11 @@ interface Props {
   onClose: () => void;
   onAgain: () => void;
   onSaveAll: () => number;
+  /** "Better than last time" lines. */
+  wins?: string[];
 }
 
-export function RecapModal({ recap, scenarioTitle, onClose, onAgain, onSaveAll }: Props) {
+export function RecapModal({ recap, scenarioTitle, onClose, onAgain, onSaveAll, wins }: Props) {
   const [saved, setSaved] = useState<number | null>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -35,6 +37,14 @@ export function RecapModal({ recap, scenarioTitle, onClose, onAgain, onSaveAll }
         </div>
 
         <div className="p-6 space-y-6">
+          {wins && wins.length > 0 && (
+            <div className="rounded-3xl p-4 bg-sage-400/15 border-[1.5px] border-sage-400/40 space-y-1 animate-fade-up">
+              <div className="eyebrow !text-sage-500 mb-1">Compared with last time</div>
+              {wins.map((w) => (
+                <div key={w} className="text-sm font-semibold">{w}</div>
+              ))}
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-2">
             <Stat icon={<Clock size={14} />} label="Speaking time" value={recap.speakingMs ? formatDuration(recap.speakingMs) : '—'} />
             <Stat icon={<Type size={14} />} label="Words spoken" value={recap.words} />

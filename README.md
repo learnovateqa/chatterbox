@@ -17,9 +17,19 @@ It works without any setup. With no API key, Chatterbox uses:
 - **Web Speech API** for speech recognition and text-to-speech (Chrome, Edge or Safari for the mic; typing works in every browser), and
 - an **offline engine**: a full scene-aware English mode, plus a small phrase bank for ES / FR / DE / IT / PT / JA, so the whole flow works without a key.
 
+### Free smart AI (Google Gemini)
+
+Without a key, Chatty uses ready-made practice replies (basic mode). For real conversations at no cost, a learner opens **Settings → Chatty's brain**, creates a free key at [Google AI Studio](https://aistudio.google.com/apikey) (sign in with Google, then *Create API key*) and pastes it in. Gemini keys start with `AIza`.
+
+- Calls go from the browser straight to Google's OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai`), so this works on GitHub Pages.
+- When the key is saved, the app picks a fast Flash / Flash-Lite model the key can use and remembers it.
+- If a call fails, for example because the daily free limit is used up, that turn falls back to a practice reply and a gentle notice is shown.
+- Speech recognition and the voice stay in the browser.
+- Google may use free-tier conversations to improve its products. The app says so next to the key box.
+
 ### Full AI mode (OpenAI)
 
-**Easiest, which also works on GitHub Pages:** open **Settings → AI engine** in the app and paste your OpenAI API key. The key is stored only in your browser's `localStorage`, and the browser sends requests straight to `api.openai.com`. OpenAI bills usage to your account.
+**Easiest, which also works on GitHub Pages:** open **Settings → Chatty's brain** in the app and paste your OpenAI API key. The key is stored only in your browser's `localStorage`, and the browser sends requests straight to `api.openai.com`. OpenAI bills usage to your account.
 
 **Or run it with a server-side key:**
 
@@ -68,6 +78,9 @@ If TTS fails, playback falls back to `speechSynthesis` automatically.
 - **Installable app:**
   - Add Chatterbox to your phone's home screen (📲 Install app in Chrome/Edge, or Share → Add to Home Screen on iPhone).
   - It opens even without internet; voice and AI features still need a connection.
+- **📈 Progress:** first sessions vs latest ones (words per answer, sentences with nothing to fix, different words), a chart of the last 10 conversations, mistakes that keep coming back, and a suggestion to move up a level when you're ready. Each recap also says what went better than last time.
+- **Easier speaking:** hold the button, or tap once and tap again when you finish. Words appear live while you talk, and a friendly tip appears if nothing was heard.
+- **Choose Chatty's voice:** pick any voice installed on the device and test it. The best-sounding ones are marked ⭐ and novelty voices are hidden. Settings also explains how to get more natural voices (Edge's "Natural" voices, Enhanced voices on iPhone).
 - **A first-visit welcome** and a **🔥 daily streak** with conversation, minute and flashcard counts.
 
 ## Features

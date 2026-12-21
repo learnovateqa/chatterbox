@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { sayQuick } from '../audio';
 import { ArrowLeft, PartyPopper, Volume2 } from 'lucide-react';
 import type { Flashcard } from '../lib/types';
 import { dueCards, grade, nextLabel, type Grade } from '../lib/srs';
@@ -20,11 +21,7 @@ export function Review({ cards, accent, onUpdate, onExit }: {
 
   const say = (text: string) => {
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(text.replace(/…|→/g, ' '));
-    u.lang = accent;
-    u.rate = 0.9;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    sayQuick(text.replace(/…|→/g, ' '), accent);
   };
 
   const answer = (g: Grade) => {

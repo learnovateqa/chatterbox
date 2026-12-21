@@ -15,6 +15,9 @@ interface Props {
   scenarioTitle: string;
   onEnd: () => void;
   onSaveCard: (front: string, back: string, note?: string) => boolean;
+  /** Ready-made replies only (no AI key yet). */
+  basicMode?: boolean;
+  onOpenAi?: () => void;
 }
 
 const SPEEDS: { v: Speed; label: string }[] = [
@@ -26,7 +29,8 @@ const SPEEDS: { v: Speed; label: string }[] = [
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 
-export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCard }: Props) {
+export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCard, basicMode, onOpenAi }: Props) {
+  const [basicHidden, setBasicHidden] = useState(false);
   const { orb } = studio;
   const [typing, setTyping] = useState(!studio.canSpeak);
   const [draft, setDraft] = useState('');
@@ -43,10 +47,10 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
   const tourSteps: TourStep[] = [
     {
       target: 'talk',
-      title: '🎤 Hold to talk',
+      title: '🎤 Talk to Chatty',
       text: prefs.handsFree
         ? 'Tap this button and just start talking. Chatty waits until you finish.'
-        : 'Press and hold this button (or the Space bar), say something, then let go. Chatty answers out loud.',
+        : 'Hold this button while you speak, then let go. Or tap it once, speak, and tap again when you finish. Chatty answers out loud.',
     },
     { target: 'type', title: '⌨️ Prefer typing?', text: 'Tap Type to write your answer instead — perfect for quiet places.' },
     { target: 'lifeline', title: '🛟 Stuck for words?', text: 'Tap Lifeline and Chatty suggests 3 things you could say next.' },
@@ -169,6 +173,27 @@ export function Studio({ studio, prefs, onPrefs, scenarioTitle, onEnd, onSaveCar
         {/* Overlays: errors, bold move, hints */}
         <div className="px-4 sm:px-5 space-y-2 empty:hidden">
           {studio.error && <ErrorBanner error={studio.error} onClose={studio.clearError} onType={() => setTyping(true)} />}
+          {studio.notice && (
+            <div className="flex items-start gap-2.5 rounded-2xl px-3.5 py-2.5 bg-sky-400/15 border-[1.5px] border-sky-400/40 text-sm animate-pop" role="status">
+              <span aria-hidden>👂</span>
+              <span className="flex-1">{studio.notice}</span>
+            </div>
+          )}
+          {basicMode && !basicHidden && studio.messages.filter((m) => m.role === 'user').length >= 1 && (
+            <div className="flex items-start gap-2.5 rounded-2xl px-3.5 py-2.5 bg-butter-300/20 border-[1.5px] border-butter-400/50 text-sm animate-pop">
+              <span aria-hidden>💡</span>
+              <div className="flex-1">
+                <b>Chatty is in basic mode</b> and can only use ready-made replies.{' '}
+                <button className="font-bold underline text-[rgb(var(--accent))]" onClick={onOpenAi}>
+                  Turn on free smart AI
+                </button>{' '}
+                so it really understands you.
+              </div>
+              <button onClick={() => setBasicHidden(true)} aria-label="Dismiss" className="text-muted hover:text-[rgb(var(--fg))]">
+                <X size={14} />
+              </button>
+            </div>
+          )}
           {studio.boldMove && (
             <div className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 border border-dashed border-[rgb(var(--accent)/0.5)] animate-pop">
               <Flame size={15} className="text-accent shrink-0" />
@@ -272,17 +297,33 @@ function TalkControls({ studio, prefs, busy, holding, compact }: {
   // It's the learner's turn: the partner has spoken and is now waiting.
   const yourTurn = !disabled && studio.orb === 'idle' && studio.messages.at(-1)?.role === 'ai';
   const size = compact ? 'h-16 w-16' : 'h-20 w-20';
+  // A quick tap keeps the mic open until the next tap — easier than holding on a phone.
+  const [latched, setLatched] = useState(false);
+  const downAt = useRef(0);
+  useEffect(() => {
+    if (!listening) setLatched(false);
+  }, [listening]);
 
   const ptt = {
     onPointerDown: (e: React.PointerEvent) => {
       if (disabled) return;
+      if (latched && listening) {
+        setLatched(false);
+        studio.releaseTalk();
+        return;
+      }
       (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
       holding.current = true;
+      downAt.current = performance.now();
       studio.pressTalk();
     },
     onPointerUp: () => {
       if (!holding.current) return;
       holding.current = false;
+      if (performance.now() - downAt.current < 400) {
+        setLatched(true);
+        return;
+      }
       studio.releaseTalk();
     },
     onPointerCancel: () => {
@@ -305,7 +346,7 @@ function TalkControls({ studio, prefs, busy, holding, compact }: {
         {...(prefs.handsFree ? { onClick: studio.toggleHandsFreeListening } : ptt)}
         disabled={disabled}
         aria-pressed={listening}
-        aria-label={!studio.canSpeak ? 'Voice input unavailable' : prefs.handsFree ? (listening ? 'Stop listening' : 'Start hands-free listening') : 'Hold to talk'}
+        aria-label={!studio.canSpeak ? 'Voice input unavailable' : prefs.handsFree ? (listening ? 'Stop listening' : 'Start hands-free listening') : latched && listening ? 'Send' : 'Hold or tap to talk'}
         className={`relative ${size} rounded-full grid place-items-center transition touch-none select-none disabled:opacity-40
           ${yourTurn ? 'animate-breathe' : ''} ${listening ? 'bg-sage-400 text-white scale-110 shadow-[0_0_0_10px_rgba(134,223,189,.25)]' : 'text-white hover:scale-[1.06] hover:-rotate-3 shadow-[0_8px_0_-1px_rgb(var(--accent)/.35),0_14px_30px_-10px_rgb(var(--accent)/.8)] bg-[linear-gradient(135deg,rgb(var(--accent)),#b98cff)]'}`}
       >
@@ -314,12 +355,16 @@ function TalkControls({ studio, prefs, busy, holding, compact }: {
       </div>
       <div className="text-xs text-muted text-center">
         {!studio.canSpeak
-          ? 'Voice input not supported here — type instead'
+          ? 'Speaking needs Chrome, Edge or Safari. You can type here.'
           : prefs.handsFree
             ? listening
               ? 'Hands-free on · I’ll wait for you to finish'
               : 'Tap to listen · Space'
-            : 'Hold to talk · or hold Space'}
+            : latched && listening
+              ? '🎙️ Listening… tap again when you finish'
+              : listening
+                ? 'Listening… let go when you finish'
+                : 'Hold to talk, or tap once · Space works too'}
       </div>
     </div>
   );

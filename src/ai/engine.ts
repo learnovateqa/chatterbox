@@ -192,6 +192,40 @@ function heuristicBest(history: Message[]): Recap['bestLine'] {
   return { quote: best.text, why: 'Your most varied, fluent line of the session.' };
 }
 
-export function createEngine(prefs: Preferences, openai: boolean): ConversationEngine {
-  return openai ? new RemoteEngine(prefs) : new OfflineEngine(prefs);
+/**
+ * Real AI with a safety net: if a call fails (free limit hit, no signal),
+ * the built-in practice partner answers that turn so the chat never stalls.
+ */
+class ResilientEngine implements ConversationEngine {
+  readonly kind = 'openai' as const;
+  private remote: RemoteEngine;
+  private offline: OfflineEngine;
+  constructor(prefs: Preferences, private onFallback?: (why: string) => void) {
+    this.remote = new RemoteEngine(prefs);
+    this.offline = new OfflineEngine(prefs);
+  }
+  private async safe<T>(run: () => Promise<T>, backup: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (e) {
+      this.onFallback?.(e instanceof Error ? e.message : String(e));
+      return backup();
+    }
+  }
+  turn(h: Message[]) {
+    return this.safe(() => this.remote.turn(h), () => this.offline.turn(h));
+  }
+  curveball(h: Message[], ev: string) {
+    return this.safe(() => this.remote.curveball(h, ev), () => this.offline.curveball());
+  }
+  hints(h: Message[]) {
+    return this.safe(() => this.remote.hints(h), () => this.offline.hints());
+  }
+  recap(h: Message[]) {
+    return this.safe(() => this.remote.recap(h), () => this.offline.recap(h));
+  }
+}
+
+export function createEngine(prefs: Preferences, ai: boolean, onFallback?: (why: string) => void): ConversationEngine {
+  return ai ? new ResilientEngine(prefs, onFallback) : new OfflineEngine(prefs);
 }

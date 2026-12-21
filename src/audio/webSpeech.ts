@@ -172,16 +172,62 @@ export class WebSpeechOutput implements SpeechOutput {
   }
 }
 
-function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
+/* ------------------------------------------------------------------ */
+/* Voice choice                                                        */
+/* ------------------------------------------------------------------ */
+
+let preferredVoice = '';
+/** The learner's chosen voice name ('' = pick automatically). */
+export function setPreferredVoice(name: string) {
+  preferredVoice = name;
+}
+
+const norm = (l: string) => l.replace('_', '-').toLowerCase();
+// Joke/novelty voices on Apple devices — never pick these automatically.
+const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandma|grandpa|rocko|shelley|eddy|flo|reed|sandy/i;
+
+/** How natural a voice usually sounds (higher is better). */
+function quality(v: SpeechSynthesisVoice): number {
+  const n = v.name;
+  if (NOVELTY.test(n)) return -10;
+  let q = 0;
+  if (/natural|neural/i.test(n)) q += 6; // Microsoft Edge online voices — the most human
+  if (/premium|enhanced|siri/i.test(n)) q += 5; // downloaded high-quality Apple voices
+  if (/google/i.test(n)) q += 4;
+  if (/microsoft/i.test(n) && !/natural/i.test(n)) q += 1;
+  if (!v.localService) q += 1;
+  return q;
+}
+
+/** Voices for a language, best first. Canadian falls back to American (rarely installed). */
+export function voicesFor(lang: string): SpeechSynthesisVoice[] {
+  if (!hasWebSpeechOutput()) return [];
   const voices = window.speechSynthesis.getVoices();
-  const base = lang.split('-')[0];
-  const exact = voices.filter((v) => v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase());
-  const loose = voices.filter((v) => v.lang.toLowerCase().startsWith(base));
-  // Few devices ship a Canadian voice; American is the closest match, so try it before any other English.
-  const near = lang.toLowerCase() === 'en-ca' ? voices.filter((v) => v.lang.replace('_', '-').toLowerCase() === 'en-us') : [];
-  const pool = exact.length ? exact : near.length ? near : loose;
-  // Prefer the higher-quality "Natural"/"Google"/"Premium" voices where present.
-  return pool.find((v) => /natural|google|premium|enhanced/i.test(v.name)) ?? pool[0];
+  const want = norm(lang);
+  const base = want.split('-')[0];
+  const rank = (v: SpeechSynthesisVoice) => {
+    const l = norm(v.lang);
+    const match = l === want ? 3 : want === 'en-ca' && l === 'en-us' ? 2 : l.startsWith(base) ? 0 : -99;
+    return match * 10 + quality(v);
+  };
+  return voices.filter((v) => norm(v.lang).startsWith(base) && !NOVELTY.test(v.name)).sort((a, b) => rank(b) - rank(a));
+}
+
+export function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
+  const list = voicesFor(lang);
+  return (preferredVoice && list.find((v) => v.name === preferredVoice)) || list[0];
+}
+
+/** Speak a short phrase with the learner's chosen voice (flashcards, dictionary, previews). */
+export function sayQuick(text: string, lang: string, rate = 0.9) {
+  if (!hasWebSpeechOutput()) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  u.rate = rate;
+  const v = pickVoice(lang);
+  if (v) u.voice = v;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
 }
 
 if (hasWebSpeechOutput()) {

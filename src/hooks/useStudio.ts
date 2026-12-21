@@ -12,6 +12,8 @@ export interface StudioApi {
   orb: OrbState;
   interim: string;
   error: AudioError | Error | null;
+  /** Gentle, non-error message (e.g. "didn't catch that"). */
+  notice: string | null;
   clearError: () => void;
   canSpeak: boolean;
   engineKind: 'openai' | 'offline';
@@ -36,11 +38,18 @@ export interface StudioApi {
   level: () => number;
 }
 
-export function useStudio(prefs: Preferences, openai: boolean): StudioApi {
+export function useStudio(prefs: Preferences, ai: boolean, openai: boolean): StudioApi {
   const [messages, setMessages] = useState<Message[]>([]);
   const [orb, setOrb] = useState<OrbState>('idle');
   const [interim, setInterim] = useState('');
   const [error, setError] = useState<AudioError | Error | null>(null);
+  const [notice, setNoticeState] = useState<string | null>(null);
+  const noticeTimer = useRef<number | undefined>(undefined);
+  const setNotice = (n: string | null, ms = 4500) => {
+    window.clearTimeout(noticeTimer.current);
+    setNoticeState(n);
+    if (n) noticeTimer.current = window.setTimeout(() => setNoticeState(null), ms);
+  };
   const [hints, setHints] = useState<Hint[] | null>(null);
   const [hintsLoading, setHintsLoading] = useState(false);
   const [boldMove, setBoldMove] = useState<string | null>(null);
@@ -73,8 +82,8 @@ export function useStudio(prefs: Preferences, openai: boolean): StudioApi {
 
   // Engine is rebuilt when the settings that shape the persona change.
   const engine: ConversationEngine = useMemo(
-    () => createEngine(prefs, openai),
-    [openai, prefs.targetLang, prefs.accent, prefs.nativeLang, prefs.level, prefs.vibe, prefs.scenarioId, prefs.customScenario],
+    () => createEngine(prefs, ai, () => setNotice('The AI is busy right now, so Chatty used a practice reply. It will try the AI again next turn.', 6000)),
+    [ai, prefs.targetLang, prefs.accent, prefs.nativeLang, prefs.level, prefs.vibe, prefs.scenarioId, prefs.customScenario],
   );
   const engineRef = useRef(engine);
   engineRef.current = engine;
@@ -164,6 +173,7 @@ export function useStudio(prefs: Preferences, openai: boolean): StudioApi {
       const clean = text.trim();
       if (!clean) {
         setOrbState('idle');
+        setNotice("I didn't catch that. Hold the button, speak a little louder, and let go when you finish.");
         if (prefsRef.current.handsFree) void listen();
         return;
       }
@@ -296,6 +306,7 @@ export function useStudio(prefs: Preferences, openai: boolean): StudioApi {
     interim,
     error,
     clearError: () => setError(null),
+    notice,
     canSpeak: openai ? typeof MediaRecorder !== 'undefined' : hasWebSpeechInput(),
     engineKind: engine.kind,
     hints,

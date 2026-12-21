@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sayQuick } from '../audio';
 import { BookmarkPlus, Check, Loader2, Volume2, X } from 'lucide-react';
 
 /** Free English dictionary (no key needed): https://dictionaryapi.dev */
@@ -74,11 +75,7 @@ export function WordPopover({ target, accent, onClose, onSave }: {
 
   const say = () => {
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(target.word);
-    u.lang = accent;
-    u.rate = 0.85;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    sayQuick(target.word, accent, 0.85);
   };
 
   const W = 300;

@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import { keyStore } from '../ai/openaiClient';
 
-export type Backend = 'byok' | 'server' | 'offline';
+export type Backend = 'gemini' | 'byok' | 'server' | 'offline';
+
+/** Real AI conversation (any provider). */
+export const smartAi = (b: Backend | null) => b === 'gemini' || b === 'byok' || b === 'server';
+/** OpenAI speech (Whisper + TTS) is available. */
+export const openaiAudio = (b: Backend | null) => b === 'byok' || b === 'server';
 
 /**
  * Decides which brain to use: the learner's own key (in this browser),
@@ -21,7 +26,8 @@ export function useBackend(version: number): Backend | null {
     };
   }, []);
   void version;
-  if (keyStore.get()) return 'byok';
+  const p = keyStore.provider();
+  if (p) return p === 'gemini' ? 'gemini' : 'byok';
   if (server === null) return null;
   return server ? 'server' : 'offline';
 }

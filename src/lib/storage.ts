@@ -36,6 +36,7 @@ export const DEFAULT_PREFS: Preferences = {
   handsFree: false,
   pureListening: false,
   boldMoves: true,
+  voiceName: '',
   theme: 'dark',
 };
 
