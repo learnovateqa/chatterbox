@@ -44,10 +44,14 @@ export default function App() {
   const studio = useStudio(prefs, smartAi(backend), openaiAudio(backend));
   const scenario = useMemo(() => resolveScenario(prefs.scenarioId, prefs.customScenario), [prefs.scenarioId, prefs.customScenario]);
 
+  const systemDark = useSystemDark();
+  const isDark = prefs.theme === 'dark' || (prefs.theme === 'auto' && systemDark);
   useEffect(() => {
     storage.savePrefs(prefs);
-    document.documentElement.classList.toggle('dark', prefs.theme === 'dark');
   }, [prefs]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
   useEffect(() => storage.saveSessions(sessions), [sessions]);
   useEffect(() => setPreferredVoice(prefs.voiceName), [prefs.voiceName]);
   useEffect(() => storage.saveCards(cards), [cards]);
@@ -136,10 +140,11 @@ export default function App() {
           </button>
           <button
             className="btn-ghost h-9 w-9 px-0"
-            onClick={() => update({ theme: prefs.theme === 'dark' ? 'light' : 'dark' })}
-            aria-label={`Switch to ${prefs.theme === 'dark' ? 'light' : 'dark'} mode`}
+            onClick={() => update({ theme: isDark ? 'light' : 'dark' })}
+            aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+            title={isDark ? 'Light mode' : 'Dark mode'}
           >
-            {prefs.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            {isDark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
         </div>
       </header>
@@ -406,4 +411,17 @@ function Progress({ sessions, cards, due, target, onPractise, onProgress }: { se
       </button>
     </div>
   );
+}
+
+/** Tracks the device's light/dark setting live. */
+function useSystemDark(): boolean {
+  const q = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const [dark, setDark] = useState(() => q?.matches ?? true);
+  useEffect(() => {
+    if (!q) return;
+    const on = () => setDark(q.matches);
+    q.addEventListener?.('change', on);
+    return () => q.removeEventListener?.('change', on);
+  }, [q]);
+  return dark;
 }

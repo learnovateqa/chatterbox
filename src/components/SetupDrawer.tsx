@@ -175,6 +175,29 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
 
         <VoicePicker prefs={prefs} onChange={onChange} />
 
+        <section>
+          <h3 className="eyebrow mb-3">Look</h3>
+          <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Light or dark">
+            {([
+              ['light', '☀️', 'Light'],
+              ['dark', '🌙', 'Dark'],
+              ['auto', '📱', 'Auto'],
+            ] as const).map(([id, icon, name]) => (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={prefs.theme === id}
+                onClick={() => onChange({ theme: id })}
+                className={`rounded-2xl py-2 border-[1.5px] text-xs font-bold transition hover:-translate-y-0.5 ${prefs.theme === id ? 'border-[rgb(var(--accent))] bg-[rgb(var(--accent)/0.1)]' : 'hairline'}`}
+              >
+                <span className="block text-xl leading-none mb-1" aria-hidden>{icon}</span>
+                {name}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted mt-2">Auto follows your phone or computer’s own light or dark setting.</p>
+        </section>
+
         <AiEngine backend={backend} onKeyChange={onKeyChange} />
 
         <section>

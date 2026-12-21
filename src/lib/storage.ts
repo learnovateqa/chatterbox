@@ -37,7 +37,7 @@ export const DEFAULT_PREFS: Preferences = {
   pureListening: false,
   boldMoves: true,
   voiceName: '',
-  theme: 'dark',
+  theme: 'auto',
 };
 
 export const storage = {
@@ -56,8 +56,8 @@ export const storage = {
     if (!saved) p.nativeLang = guessNativeLang(p.targetLang);
     // Drop accents that are no longer offered (e.g. a saved 'en-IN').
     if (!ACCENTS.some((a) => a.id === p.accent)) p.accent = DEFAULT_PREFS.accent;
-    if (theme === 'light' || theme === 'dark') p.theme = theme;
-    else if (!localStorage.getItem?.(K.prefs) && window.matchMedia?.('(prefers-color-scheme: light)').matches) p.theme = 'light';
+    if (theme === 'light' || theme === 'dark' || theme === 'auto') p.theme = theme;
+    else if (!saved) p.theme = 'auto';
     return p;
   },
   savePrefs(p: Preferences) {

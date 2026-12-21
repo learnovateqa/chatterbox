@@ -32,7 +32,8 @@ export interface Preferences {
   boldMoves: boolean;
   /** Browser voice name for Chatty ('' = best available). */
   voiceName: string;
-  theme: 'dark' | 'light';
+  /** 'auto' follows the phone or computer's own light/dark setting. */
+  theme: 'dark' | 'light' | 'auto';
 }
 
 export interface Correction {

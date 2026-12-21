@@ -81,6 +81,7 @@ If TTS fails, playback falls back to `speechSynthesis` automatically.
 - **📈 Progress:** first sessions vs latest ones (words per answer, sentences with nothing to fix, different words), a chart of the last 10 conversations, mistakes that keep coming back, and a suggestion to move up a level when you're ready. Each recap also says what went better than last time.
 - **Easier speaking:** hold the button, or tap once and tap again when you finish. Words appear live while you talk, and a friendly tip appears if nothing was heard.
 - **Choose Chatty's voice:** pick any voice installed on the device and test it. The best-sounding ones are marked ⭐ and novelty voices are hidden. Settings also explains how to get more natural voices (Edge's "Natural" voices, Enhanced voices on iPhone).
+- **Light, dark or Auto:** Auto follows the device's own setting, the ☀️/🌙 button switches instantly, and the choice is in Settings → Look.
 - **A first-visit welcome** and a **🔥 daily streak** with conversation, minute and flashcard counts.
 
 ## Features
