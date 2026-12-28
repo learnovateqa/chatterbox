@@ -57,6 +57,13 @@ const TOPICS: { ask: RegExp; said: RegExp }[] = [
   { ask: /\bwhy is it late\b/i, said: /\bbecause\b/i },
   { ask: /\bwhen will it be ready\b/i, said: /\b(in|by|next) (\w+ )?(days?|weeks?|monday|tuesday|wednesday|thursday|friday|month)\b/i },
   { ask: /\bextra cost\b/i, said: /\b(extra cost|no cost|free of charge|for free)\b/i },
+  { ask: /\bdo you like living\b|\bhow do you like it here\b/i, said: /\b(love|like|enjoy) (it )?(here|living|doha|the city)\b|\b(love|like) it\b/i },
+  { ask: /\bmiss most\b/i, said: /\bmiss\b/i },
+  { ask: /\bhow would you like your steak\b/i, said: /\b(rare|medium|well done)\b/i },
+  { ask: /\bwhere are you from|from originally\b/i, said: /\b(from|moved here|philippines|india|pakistan|egypt|manila|nepal|sri lanka|kenya|china|brazil|mexico)\b/i },
+  { ask: /\bwhat do you do\b|\bwork or study\b/i, said: /\b(i teach|i work|i'?m an? |i am an? |i am (teacher|nurse|student|doctor|engineer)|my job)\b/i },
+  { ask: /\bhow long have you lived\b/i, said: /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|a few) (years?|months?)\b/i },
+  { ask: /\bdo you have (any )?(children|kids)\b/i, said: /\b(kids|children|childs|son|daughter)\b/i },
   { ask: /\bwhich talk\b/i, said: /\btalk\b/i },
   { ask: /\bwhere did you (get|buy) them\b/i, said: /\b(bought|got|found) (them|it)\b/i },
   { ask: /\bwhere are you taking them\b/i, said: /\b(to my|for my|taking them)\b/i },
@@ -78,8 +85,9 @@ const TOPICS: { ask: RegExp; said: RegExp }[] = [
 /** Follow-ups that only make sense once the learner has said something specific. */
 const NEEDS: { ask: RegExp; said: RegExp }[] = [
   { ask: /\bsteak\b/i, said: /\bsteak\b/i },
-  { ask: /\bhow is everything tasting\b/i, said: /\b(i'?ll have|i will have|i'?d like|can i (have|get)|order)\b/i },
+  { ask: /\bhow is everything tasting\b/i, said: /\b(i'?ll have|will have|i'?d like|would like|can i (have|get)|order)\b/i },
   { ask: /\bis everything ok with your room\b/i, said: /\broom\b/i },
+  { ask: /\bbring the bill|paying together or separately\b/i, said: /\b(delicious|tasty|full|finished|that was|bill|check|pay|done|lovely meal)\b/i },
   { ask: /\bdessert menu\b/i, said: /\b(i'?ll have|i will have|i'?d like|delicious|tasty|full)\b/i },
 ];
 
@@ -87,8 +95,12 @@ const NEEDS: { ask: RegExp; said: RegExp }[] = [
 export function alreadyAnswered(followUp: string, userLines: string[]): boolean {
   const n = NEEDS.find((x) => x.ask.test(followUp));
   if (n && !userLines.some((u) => n.said.test(u))) return true;
-  const t = TOPICS.find((x) => x.ask.test(followUp));
-  return !!t && userLines.some((u) => t.said.test(u));
+  return TOPICS.some((x) => x.ask.test(followUp) && userLines.some((u) => x.said.test(u)));
+}
+
+/** True when Chatty already asked about the same topic in other words ("first time visiting?" ≈ "been here before?"). */
+export function topicAsked(followUp: string, aiLines: string[]): boolean {
+  return TOPICS.some((x) => x.ask.test(followUp) && aiLines.some((a) => x.ask.test(a)));
 }
 
 export const isBounce = (q: string) => BOUNCE.test(q);
@@ -107,7 +119,7 @@ const JOB_REACT: [RegExp, string[]][] = [
 ];
 
 const FEEL: [RegExp, string][] = [
-  [/\b(tired|exhausted|sleepy)\b/i, 'Oh no, you sound tired! Long day?'],
+  [/\b(tired|exhausted|sleepy)\b/i, 'Oh no, you must be tired! I hope you can rest tonight.'],
   [/\b(stressed|worried|nervous|anxious)\b/i, "Aw, don't worry. You're doing great."],
   [/\b(sad|upset|lonely|homesick)\b/i, "Oh, I'm sorry to hear that."],
   [/\b(happy|great|excited|good|fine|well)\b/i, "That's great to hear!"],
@@ -127,7 +139,7 @@ const placeName = (raw: string) => {
   return /^(Philippines|Netherlands|United States|United Kingdom|United Arab Emirates|UAE|USA|UK|Maldives|Czech Republic|Dominican Republic)$/.test(name) ? `the ${name}` : name;
 };
 
-type Echo = { line: string; ask?: string; name?: string };
+type Echo = { line: string; ask?: string; name?: string; weak?: boolean };
 type Detector = (t: string, ctx: { business: boolean; scene: string; lastAi: string }) => Echo | null;
 
 const JOB_ASK: [RegExp, string[]][] = [
@@ -141,36 +153,89 @@ const JOB_ASK: [RegExp, string[]][] = [
 const SERVICE = ['coffee', 'airport', 'hotel', 'restaurant', 'shopping', 'directions', 'phone', 'rent', 'doctor'];
 const SHORT_OK = ['perfect!', 'great!', 'lovely!', 'no problem.'];
 
+const NOT_NAME = /^(from|fine|good|okay|ok|not|very|so|here|happy|tired|sorry|a|an|the|and|i|im|me|going|just|really|working|looking|in|at|on|done|ready|back|new|married|single|learning|trying|sure|glad|well|great|busy|hungry|late|feeling|teacher|nurse|doctor|engineer|student|living|staying|still|also|thinking|calling|interested|excited|sick|bored|alright|thirsty|cold|hot|okay|fine|pleased|delighted|happy|lost|finished|leaving|moving|pretty|quite|so|too|afraid|not|no|yes|good|thank|thanks|always|never|usually|sometimes|from)$/i;
+
 const DETECTORS: Detector[] = [
+  // Rent: haggling
+  (t, c) => (c.scene === 'rent' && /\b(expensive|too much|a lot|high|pricey)\b/i.test(t) && !isQuestion(t) ? { line: "Hmm, it's a fair price for this area, but I'm happy to talk." } : null),
+  // Something went wrong with the order / room
+  (t, c) => (SERVICE.includes(c.scene) && /\b(not what i ordered|wrong (order|dish|food|drink|room|size)|is cold|too (salty|spicy|cold)|hair in|dirty|doesn'?t work|not working|broken|no hot water)\b/i.test(t) ? { line: c.scene === 'hotel' ? "Oh, I'm so sorry! I'll send someone up right away." : "Oh, I'm so sorry about that! I'll fix it right away." } : null),
+  // Drinks/food ordered without "have": "just water for me and a coke for my husband"
+  (t, c) => {
+    if (!['coffee', 'restaurant'].includes(c.scene) || isQuestion(t)) return null;
+    const items = [...t.matchAll(/(?:^|and |just |, )(?:an? |one |two |some )?([a-z]+(?: [a-z]+)?) for (?:me|my \w+|him|her|the kids?)\b/gi)].map((m) => strip(m[1]).replace(/^(just|and|a|an|one|some) /i, ''));
+    if (!items.length) return null;
+    return { line: `${capFirst(items.join(' and '))}, coming right up!` };
+  },
+  // Doctor: symptoms and causes
+  (t, c) => {
+    if (c.scene !== 'doctor') return null;
+    if (/\b(ate|eat|eaten|drank|food|chicken|fish|seafood)\b/i.test(t) && t.split(' ').length > 2) return { line: 'Ah, that could be it. Maybe something you ate didn’t agree with you.' };
+    const syms = [...new Set([...t.matchAll(/\b(fever|temperature|cough|headache|stomach ?ache|sore throat|vomit\w*|diarrh\w*|dizzy|rash|pain)\b/gi)].map(([, x]) => (/fever|temperature/i.test(x) ? 'a fever' : /vomit/i.test(x) ? 'vomiting' : /stomach/i.test(x) ? 'stomach pain' : /^(headache|cough|rash)$/i.test(x) ? `a ${x.toLowerCase()}` : x.toLowerCase())))];
+    if (syms.length) return { line: `OK, ${syms.join(' and ')}. ${pickOne(['Thanks for telling me.', "I'm sorry, that's not nice."])}` };
+    if (/\b(hurts?|aches?|sore)\b/i.test(t)) return { line: "Oh, I'm sorry. That doesn't sound nice." };
+    if (/\b(since|for|from) (yesterday|last night|this morning|yesterday night|\w+ days?|a week|two days|three days)\b/i.test(t) || /^(since|for) \w+/i.test(t)) return { line: 'OK, I see.' };
+    return null;
+  },
+  // "Where are you from?" → just "philippines"
+  (t, c) => {
+    if (!/where are you from|from originally|which country/i.test(c.lastAi) || t.split(' ').length > 4 || isQuestion(t)) return null;
+    const place = placeName(t.replace(/^(i'?m |i am |from |the )+/i, '').replace(/\s*(please|originally)$/i, ''));
+    return place && /^[a-z ]+$/i.test(place.replace(/^the /i, ''))
+      ? { line: pickOne([`Oh, ${place}! How cool.`, `${capFirst(place)}, wow! I've heard the food is amazing.`]), ask: `What do you miss most about ${place}?` }
+      : null;
+  },
+  // Moved from somewhere: "i moved here from manila"
+  (t) => {
+    const m = t.match(/\bmoved (?:here |to \w+ )?from (?:the )?([A-Za-z][\w-]*(?: [A-Za-z][\w-]*){0,2})/i);
+    const place = m && placeName(m[1]);
+    return place ? { line: `Oh, from ${place}! ${pickOne(['What a big move.', 'That’s a big change!'])}`, ask: `What do you miss most about ${place}?` } : null;
+  },
+  // Teaching: "i teach english to adults"
+  (t) => (/\bi (teach|am teaching|'m teaching)\b/i.test(t) ? { line: 'Oh, you’re a teacher! You must be very patient.', ask: /\b(adults?|kids|children|students)\b/i.test(t) ? 'Do you enjoy it?' : 'Who do you teach?' } : null),
+  // Kids' ages: "my son is 8 and my daughter 5"
+  (t) => (/\bmy (son|daughter|kids?|children|boy|girl)\b.*\b\d+\b/i.test(t) ? { line: pickOne(['Aw, lovely ages!', 'Aw, they must keep you busy!']) } : null),
+  // "I like very much cook" (A1 word order)
+  (t) => {
+    const m = t.match(/\bi (?:like|love|enjoy) (?:very much|so much|a lot) ([a-z]+(?: [a-z]+)?)/i);
+    if (!m) return null;
+    const thing = m[1].replace(/^cook$/i, 'cooking').replace(/^read$/i, 'reading').replace(/^swim$/i, 'swimming').replace(/^dance$/i, 'dancing');
+    return { line: `Oh, you love ${thing}? Me too!`, ask: /cook/.test(thing) ? "What's your best dish?" : undefined };
+  },
   // "Nice to meet you" → "Nice to meet you too!"
   (t) => (/\b(nice|good|great|pleased) to meet you\b/i.test(t) ? { line: pickOne(['Nice to meet you too!', 'You too!']) } : null),
   // Handing something over: "here is my passport", "here you are"
   (t) => (/^((ok|okay|sure|yes|yeah),? )?(here (is|are|it is|you are|you go)|this is my (passport|ticket|card|receipt|id))\b/i.test(t) ? { line: pickOne(['Thank you.', 'Thanks, perfect.']) } : null),
   // Answering "What's your name?" / "Can I take your name?" with just the name
   (t, c) => {
-    if (!/\b(your name|take your name|name for the order|what name|spell that)\b/i.test(c.lastAi) || t.split(' ').length > 5 || /\b(my name|i'?m)\b/i.test(t)) return null;
+    if (!/\b(your name|take your name|name for the order|what name|spell that)\b/i.test(c.lastAi) || t.split(' ').length > 5 || /\b(my name|i'?m|im|me)\b/i.test(t) || isQuestion(t)) return null;
     const first = t.match(/^([a-z][a-z'-]+)/i)?.[1];
-    if (!first || /^(yes|no|ok|okay|it|its|sorry|um|my|the|a|card|cash|small|medium|large|here|to|for|please|thanks|thank|fine|good|coffee|tea|latte|water|sure)$/i.test(first)) return null;
+    if (!first || /^(yes|no|ok|okay|it|its|sorry|um|my|the|a|card|cash|small|medium|large|here|to|for|please|thanks|thank|fine|good|coffee|tea|latte|water|sure|how|what|where|when|why|who|which|can|do|is)$/i.test(first)) return null;
     return { line: `Thank you, ${capFirst(first.toLowerCase())}!`, name: capFirst(first.toLowerCase()) };
   },
   // Phone numbers and emails
   (t, c) => (/\b(number|email)\b/i.test(c.lastAi) && /\d{3,}|@/.test(t) ? { line: "Thank you, I've got that." } : null),
   // Travel: "I'm flying to Toronto", "going to Dubai"
   (t) => {
-    const m = t.match(/\b(?:flying|going|travell?ing|heading|off) to ([A-Za-z][\w-]*(?: [A-Za-z][\w-]*){0,2})/i);
+    const m = t.match(/\b(?:flying|going|go|fly|travell?ing|heading|off) to ([A-Za-z][\w-]*(?: [A-Za-z][\w-]*){0,2})/i);
     const place = m && placeName(m[1]);
-    return place && !/^(the (bank|station|shop|office|airport|hospital)|work|school|bed|sleep|home)$/i.test(place) ? { line: pickOne([`${capFirst(place)}, lovely!`, `Oh, ${place}! Nice.`]) } : null;
+    return place && !isQuestion(t) && !/^(the |work|school|bed|sleep|home|church|class|university|college|my |a |an )/i.test(place) ? { line: pickOne([`${capFirst(place)}, lovely!`, `Oh, ${place}! Nice.`]) } : null;
   },
   // Staying with family / at a hotel
+  (t, c) => (/where will you be staying|where are you staying/i.test(c.lastAi) && /\b(sister|brother|mother|mum|mom|father|dad|aunt|uncle|cousin|friend|family|parents)\b/i.test(t) ? { line: pickOne(['Oh, lovely, with family!', 'How nice!']) } : null),
   (t) => (/\b(at|with) (my )?(sister|brother|mother|mum|mom|father|dad|aunt|uncle|cousin|friend|family|parents)'?s?\b/i.test(t) && /\b(stay|staying|at|with)\b/i.test(t) && t.split(' ').length <= 8 ? { line: pickOne(['Oh, lovely, with family!', 'How nice!']) } : null),
   // Purpose of a trip
-  (t, c) => (/purpose of your visit/i.test(c.lastAi) && /\b(holiday|vacation|tourism|business|work|visit|family|study|conference)\b/i.test(t) ? { line: /business|work|conference/i.test(t) ? 'A work trip, OK.' : /study/i.test(t) ? 'To study, OK.' : 'A holiday, lovely!' } : null),
-  // Name
-  (t) => {
-    const m = t.match(/\b(?:my name is|my name's|i'?m called|call me|this is)\s+([a-z][a-z'-]+)/i) ?? t.match(/^(?:hi|hello|hey)?[,! ]*i'?m ([A-Z][a-z]+)\b(?![a-z])/);
+  (t, c) => (/purpose of your visit/i.test(c.lastAi) && /\b(holiday|vacation|tourism|business|work|visit|family|study|conference)\b/i.test(t) ? { line: /business|work|conference/i.test(t) ? 'A work trip, OK.' : /study/i.test(t) ? 'To study, OK.' : /family|parents|mother|father/i.test(t) ? 'Visiting family, lovely!' : 'A holiday, lovely!' } : null),
+  // Name ("my name is Maria", "hi im maria", A1: "me maria")
+  (t, c) => {
+    const askedName = /\b(your name|who are you)\b/i.test(c.lastAi);
+    const m =
+      t.match(/\b(?:my name is|my name's|i'?m called|call me|this is)\s+([a-z][a-z'-]+)/i) ??
+      t.match(/^(?:(?:hi|hello|hey)[,! ]+)?(?:i'?m|im|i am) ([a-z][a-z'-]+)(?=$|[ ,.!]+(?:nice|and|pleased|from|it'?s|good|great)\b)/i) ??
+      (askedName ? t.match(/^(?:hi |hello )?(?:me|i|name|my name)[,: ]+([a-z][a-z'-]+)$/i) : null);
     if (!m) return null;
     const name = capFirst(m[1].toLowerCase());
-    if (/^(from|fine|good|okay|ok|not|very|so|here|happy|tired|sorry|a|an|the|and|i|im|me)$/i.test(name)) return null;
+    if (NOT_NAME.test(name) || /(ing|ed|ly)$/i.test(name)) return null;
     return { line: pickOne([`Nice to meet you, ${name}!`, `${name}! What a lovely name.`, `Great to meet you, ${name}.`]), name };
   },
   // Booking name (hotel, restaurant, phone)
@@ -188,10 +253,12 @@ const DETECTORS: Detector[] = [
   // Ordering an item
   (t, c) => {
     if (!['coffee', 'restaurant'].includes(c.scene)) return null;
-    const m = t.match(/\b(?:have|get|order|like|take)\s+(?:an? |one |the |some |two |a cup of |a glass of )?([a-z][a-z ]{1,25}?)(?:,| please|\s*$|\s*\?|\.| and| with)/i);
+    const m = t.match(/\b(?:have|get|order|like|take)\s+(?:an? |one |the |some |two |a cup of |a glass of )?([a-z][a-z ]{1,25}?)(?:,| please|\s*$|\s*\?|\.| and| with| but| without| medium| rare| well)/i);
     if (!m || /^(the bill|bill|check|a table|table|it|that|this|menu|the menu|look)$/i.test(m[1].trim())) return null;
     const item = strip(m[1]).replace(/^(a|an|the)\s+/i, '');
-    if (c.scene === 'restaurant') return { line: pickOne([`The ${item}, great choice!`, `Lovely, one ${item}.`]) };
+    const extra = t.match(/\bwithout ([a-z]+(?: [a-z]+)?)/i)?.[1];
+    const how = t.match(/\b(medium rare|medium|rare|well done)\b/i)?.[1];
+    if (c.scene === 'restaurant') return { line: `${pickOne([`The ${item}, great choice!`, `Lovely, one ${item}.`])}${how ? ` ${capFirst(how)}, perfect.` : ''}${extra ? ` No ${strip(extra).replace(/\s+please$/i, '')}, no problem.` : ''}` };
     return { line: pickOne([`One ${item}, coming right up!`, `${capFirst(item)}, great choice!`]) };
   },
   // From
@@ -217,6 +284,7 @@ const DETECTORS: Detector[] = [
     const m =
       t.match(/\bi (?:work|am working|'m working) as an? ([a-z]+(?: [a-z]+)?)/i) ??
       t.match(/\bi(?:'m| am|m) an? ([a-z]+(?: [a-z]+)?)\b/i) ??
+      t.match(/\bi(?:'m| am|m) (teacher|nurse|doctor|engineer|student|driver|cook|chef|cleaner|manager|accountant|designer|developer|programmer|lawyer|pharmacist|cashier|waiter|waitress|receptionist|secretary|caregiver|nanny|housewife|mechanic|electrician|salesman|architect)\b/i) ??
       t.match(/\bmy job is (?:an? )?([a-z]+(?: [a-z]+)?)/i);
     if (m) {
       const job = m[1].toLowerCase().replace(/ (in|at|and|for|but|from|i|so|because)$/, '');
@@ -272,19 +340,19 @@ const DETECTORS: Detector[] = [
     return { line: pickOne([`Wow, ${m[1]} years! That's a long time.`, `${capFirst(m[1])} years, amazing!`]) };
   },
   // Family
-  (t) => (/\b(married|husband|wife)\b/i.test(t) && !/\bnot married\b/i.test(t) ? { line: 'Aw, that’s lovely.', ask: /\b(kids|children|son|daughter)\b/i.test(t) ? undefined : 'Do you have any children?' } : null),
+  (t, c) => (!SERVICE.includes(c.scene) && /\b(i'?m|i am|im|i got|we are|we'?re) married\b|\bi have an? (husband|wife)\b|\bmy (husband|wife) (is|and i|works)\b/i.test(t) && !/\bnot married\b/i.test(t) ? { line: 'Aw, that’s lovely.', ask: /\b(kids|children|son|daughter)\b/i.test(t) ? undefined : 'Do you have any children?' } : null),
   (t) =>
-    /\b(\d+|one|two|three|four|five) (kids|children|sons|daughters|brothers|sisters)\b|\ba (son|daughter|brother|sister|baby)\b/i.test(t)
-      ? { line: pickOne(['Aw, that’s lovely! A busy family.', 'How lovely! Family is everything.']), ask: /\b(kids|children|son|daughter|baby)\b/i.test(t) ? 'How old are they?' : 'Are you close?' }
+    /\b(\d+|one|two|three|four|five) (kids|children|childs|sons|daughters|brothers|sisters)\b|\ba (son|daughter|brother|sister|baby)\b/i.test(t)
+      ? { line: pickOne(['Aw, that’s lovely! A busy family.', 'How lovely! Family is everything.']), ask: /\b(kids|children|childs|son|daughter|baby)\b/i.test(t) ? 'How old are they?' : 'Are you close?' }
       : null,
   // Feelings — only about the learner themself ("I'm tired"), not "it is called sad napkin"
-  (t) => {
-    if (t.split(' ').length >= 12 || !/\b(i'?m|i am|im|i feel|i'?m feeling|i was|i got|i have an?)\b/i.test(t)) return null;
+  (t, c) => {
+    if (c.scene === 'doctor' || t.split(' ').length >= 12 || !/\b(i'?m|i am|im|i feel|i'?m feeling|i was|i got|i have an?)\b/i.test(t)) return null;
     const f = FEEL.find(([re]) => re.test(t));
     return f ? { line: f[1] } : null;
   },
   // Reasons
-  (t) => (/\b(because|so that|for my (work|job|family|exam))\b/i.test(t) && t.split(' ').length > 4 ? { line: pickOne(['That makes sense!', 'Ah, I see. Good reason!']) } : null),
+  (t) => (/\b(because(?! of)|so that|for my (work|job|family|exam))\b/i.test(t) && t.split(' ').length > 4 && t.split(' ').length < 18 ? { line: pickOne(['That makes sense!', 'Ah, I see. Good reason!']), weak: true } : null),
 ];
 
 function echoes(t: string, ctx: { business: boolean; scene: string; lastAi: string }): Echo[] {
@@ -294,18 +362,25 @@ function echoes(t: string, ctx: { business: boolean; scene: string; lastAi: stri
     if (e) out.push(e);
     if (out.length === 2) break;
   }
+  if (out.length > 1) {
+    const strong = out.filter((e) => !e.weak && !(out.some((o) => o.name) && /^(nice to meet you too|you too)/i.test(e.line)));
+    if (strong.length) return strong;
+  }
   if (out.length) return out;
   const words = t.split(' ').length;
   // Plain yes / no
-  if (words <= 4 && /^(no|nope|nah|not really|no,? (thanks|thank you)|not yet|i don'?t)\b/i.test(t)) return [{ line: pickOne(['Oh, OK!', 'Fair enough!', 'No problem.']) }];
+  if (/^here$/i.test(t) && /for here|to go/i.test(ctx.lastAi)) return [{ line: 'For here, lovely!' }];
+  if (words <= 6 && /^(no|nope|nah|not really|no,? (thanks|thank you)|not yet|i don'?t)\b/i.test(t)) return [{ line: pickOne(['Oh, OK!', 'Fair enough!', 'No problem.']) }];
+  if (/\b(thank|thanks|cheers)\b/i.test(t)) return [];
   if (words <= 4 && /^(yes|yeah|yep|yup|sure|of course|definitely|absolutely|ok|okay)\b/i.test(t)) return [{ line: pickOne(['Great!', 'Nice!', 'Oh, good!']) }];
   // Short answer to a service question: "oat milk" → "Oat milk, perfect!"
   if (
-    SERVICE.includes(ctx.scene) && words <= 3 && /\?/.test(ctx.lastAi) && !isQuestion(t) &&
+    SERVICE.includes(ctx.scene) && ctx.scene !== 'doctor' && words <= 6 && /\?/.test(ctx.lastAi) && !isQuestion(t) &&
     !/\b(thank|thanks|cheers|hi|hello|hey|bye|sorry|um|hmm)\b/i.test(t) &&
-    (/^(to go|for here|take ?away)\b/i.test(t) || !/^(i|i'?m|my|it|it'?s|we|he|she|they|here|there|at|for|to|in|because|so|but|and|the)\b/i.test(t))
+    (/^(to go|for here|take ?away)\b/i.test(t) || !/^(i|i'?m|my|it|it'?s|we|he|she|they|here|there|at|for|to|in|because|so|but|and|the|no|not|yes|yeah|maybe|well)\b/i.test(t))
   ) {
-    const said = strip(t).replace(/\s+please$/i, '');
+    let said = strip(t).replace(/\s+(please|yes|thanks|thank you)$/i, '').replace(/^(yes|yeah|ok|okay),? /i, '');
+    if (/^here$/i.test(said) && /for here|to go/i.test(ctx.lastAi)) said = 'for here';
     return [{ line: `${capFirst(said)}, ${pickOne(SHORT_OK)}` }];
   }
   return [];
@@ -362,6 +437,21 @@ const ANSWERS: Ans[] = [
   { scenes: ['rent'], re: /\bparking|furnished|furniture|balcony|metro|bus|shops?\b/i, a: ["Yes, it's furnished, and there's a metro station five minutes away."] },
   { scenes: ['rent'], re: /\bpets?|cat|dog\b/i, a: ['Small pets are OK.'] },
   { scenes: ['rent'], re: /\bwhen can i (move|see|visit)|available\b/i, a: ["It's available from the first of next month."] },
+  // Restaurant extras
+  { scenes: ['restaurant'], re: /\bsoup of the day|today'?s special|special\b/i, a: ["Today it's a creamy tomato soup. It's really good!"] },
+  { scenes: ['restaurant'], re: /\bpay separately|separate (bills?|checks?)\b/i, a: ["Of course! I'll bring separate bills."] },
+  { scenes: ['restaurant'], re: /\bpay together|one bill\b/i, a: ["Sure, one bill. I'll bring it now."] },
+  { scenes: ['restaurant'], re: /\b(vegetarian|vegan|gluten|halal)\b/i, a: ['Yes, the pasta and the curry are both vegetarian, and everything is halal.'] },
+  // Airport extras
+  { scenes: ['airport'], re: /\b(take|bring|carry) (this|my|the|a)? ?(bag|backpack|suitcase)|hand (bag|luggage)|carry.?on\b/i, a: ['Yes, one small bag is fine as hand luggage.'] },
+  { scenes: ['airport'], re: /\b(liquids?|water bottle|laptop|power ?bank)\b/i, a: ['Liquids must be under one hundred millilitres, and keep your laptop in your hand luggage.'] },
+  // Doctor extras
+  { scenes: ['doctor'], re: /\b(go to|back to|can i) (work|school)|\bwork tomorrow\b/i, a: ["I'd rest for a day or two. Drink lots of water, and come back if it gets worse."] },
+  { scenes: ['doctor'], re: /\bwhat (can|should) i eat|can i eat\b/i, a: ['Keep it simple: rice, bananas, toast, and lots of water.'] },
+  // Interview (Chatty is the interviewer)
+  { scenes: ['interview'], re: /\btraining|courses?|learn|develop\b/i, a: ['Yes, we offer regular training, and every teacher gets a budget for courses.'] },
+  { scenes: ['interview'], re: /\b(hours|schedule|work from home|remote|holiday)\b/i, a: ["It's nine to five, with one work-from-home day a week."] },
+  { scenes: ['interview'], re: /\bnext step|when will i (know|hear)|hear back\b/i, a: ["We'll let you know by Friday."] },
   // Phone booking
   { scenes: ['phone'], re: /\bhow much|price|cost\b/i, a: ["It's eighty dollars, and you can pay on the day."] },
   { scenes: ['phone'], re: /\bhow long\b/i, a: ['It takes about forty-five minutes.'] },
@@ -418,7 +508,9 @@ const ANSWERS: Ans[] = [
   { re: /\bhow are you|how'?s it going|how are things|how is your day\b/i, a: ["I'm great, thanks for asking!", 'Pretty good, thanks! A bit busy.'] },
   { re: /\byour name|who are you\b/i, a: ["I'm Sam! Nice to meet you."] },
   { re: /\bwhere are you from|where do you come from|where('?s| is) your (home|country)\b/i, a: ["I'm from Toronto, in Canada."] },
-  { re: /\bwhere do you live\b/i, a: ['I live just around the corner, near the park.'] },
+  { re: /\bwhat do you think (about|of) (doha|here|this city|the city|it here|living here)|how do you (like|find) (it here|doha|the city|living here)\b|^you like (doha|here|it here|the city)\b/i, a: ["I love it so far! The people are really friendly."] },
+  { re: /\bwhat kind of design|what (do|kind of) (work|projects?|designs?)\b/i, a: ['Mostly logos and websites for small businesses. It’s really fun!'] },
+  { re: /\bwhere (do )?you live\b/i, a: ['I live just around the corner, near the park.'] },
   { re: /\bwhat do you do|your job|do you work|where do you work\b/i, a: ["I'm a graphic designer. I work from home most days."] },
   { re: /\bhow old\b/i, a: ["I'm thirty-two. Don't tell anyone!"] },
   { re: /\b(children|kids)\b/i, a: ['No kids yet, but I have a very naughty cat called Biscuit!'] },
@@ -448,6 +540,7 @@ const FALLBACK_ANSWERS = ["Hmm, good question! I'm not sure, to be honest.", 'Oo
 /** Questions no rule covers: answer by their shape, so a café never says "I don't know". */
 function guessAnswer(q: string, scene: string): string {
   const service = SERVICE.includes(scene);
+  if (/^(do|does) you (offer|provide|give)\b/i.test(q)) return 'Yes, we do!';
   if (/^(do|does) you (have|sell|do|take|accept)\b/i.test(q)) return service ? pickOne(['Let me check… yes, we do!', 'Yes, we do!']) : pickOne(['Yes, I do!', 'Hmm, not really, no.']);
   if (/\bincluded\b/i.test(q)) return "Yes, that's included.";
   if (/^(can|could|would) you\b/i.test(q)) return pickOne(['Sure, no problem!', 'Of course!']);
@@ -467,11 +560,26 @@ function guessAnswer(q: string, scene: string): string {
 }
 
 function isQuestion(t: string) {
+  if (/^you (like|have|live|work|from|know|want|go|speak|eat|cook|play|watch|married|busy|ok)\b/i.test(t) && t.split(' ').length <= 6) return true;
   return /\?\s*$/.test(t) || /^(what|where|when|why|how|who|which|do|does|did|are|is|can|could|would|will|have|has)\b/i.test(t);
 }
 
+function splitRunOn(x: string): string[] {
+  if (/^(what|where|when|why|how|who|which|do|does|did|are|is|can|could|would|will|have)\b/i.test(x)) return [x];
+  const m = x.match(/\s(?:(?:what|where|when|why|how|who|which) (?:kind|do|does|did|is|are|was|were|can|about|long|much|many|time|you)\b|(?:do|did|are|can|have|could|would) you\b(?! know\b))/i);
+  if (!m || m.index === undefined) return [x];
+  const q = x.slice(m.index + 1);
+  return /\byour?\b/i.test(q) && q.split(' ').length <= 12 ? [x.slice(0, m.index), q] : [x];
+}
+
 /** Split a line into sentences so "I'm a nurse. What about you?" is handled in parts. */
-export const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+export const sentences = (t: string) =>
+  t
+    .split(/(?<=[.!?])\s+/)
+    // Speech has no punctuation: "that sounds fun what kind of design do you do" → two parts.
+    .flatMap(splitRunOn)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 function answer(t: string, scene: string, lastAi: string): string | null {
   const ordering = ORDER_SCENES.includes(scene);
@@ -484,6 +592,7 @@ function answer(t: string, scene: string, lastAi: string): string | null {
     ANSWERS.find((a) => a.scenes?.includes(scene) && a.re.test(target)) ??
     ANSWERS.find((a) => !a.scenes && a.re.test(target));
   if (hit) return pickOne(hit.a).replace('$1', (target.match(/\b(pool|gym|parking|spa)\b/i)?.[1] ?? 'it').toLowerCase());
+  if (BOUNCE.test(q) && /\b(fine|good|well|great|ok|okay|not bad)\b/i.test(t) && t.split(' ').length <= 9) return pickOne(["I'm very well, thank you for asking!", "I'm good, thanks!"]);
   if (BOUNCE.test(q)) return pickOne(['Me? Pretty similar, actually!', 'Me? Hmm, about the same as you!']);
   return isQuestion(q) ? guessAnswer(q, scene) : null;
 }
@@ -552,10 +661,10 @@ export function understand(text: string, scene: string, lastAi: string, business
 /* ------------------------------------------------------------------ */
 
 export type SceneKind = 'service' | 'social' | 'business' | 'playful' | 'fun';
-const NEG = /\b(bad|terrible|awful|horrible|problem|problems|broken|damaged|late|delay(ed)?|wrong|too (small|big|expensive|far|long|short)|expensive|far|lost|sick|ill|tired|difficult|hard|can'?t|cannot|couldn'?t|not working|doesn'?t work|didn'?t work|worried|sad|traffic|unfortunately|sorry|missed|failed|angry|upset|stressful|boring)\b/i;
-const POS = /\b(great|good|love|loved|nice|fun|happy|amazing|beautiful|excited|delicious|perfect|interesting|enjoy(ed)?|wonderful|fantastic|cool|lovely|best|brilliant|awesome)\b/i;
+const NEG = /\b(hurts?|pain|aches?|fever|vomit\w*|bad|terrible|awful|horrible|problem|problems|broken|damaged|late|delay(ed)?|wrong|too (small|big|expensive|far|long|short)|expensive|far|lost|sick|ill|tired|difficult|hard|can'?t|cannot|couldn'?t|not working|doesn'?t work|didn'?t work|worried|sad|traffic|unfortunately|sorry|missed|failed|angry|upset|stressful|boring)\b/i;
+const POS = /\b(great|good|like|love|loved|nice|fun|happy|amazing|beautiful|excited|delicious|perfect|interesting|enjoy(ed)?|wonderful|fantastic|cool|lovely|best|brilliant|awesome)\b/i;
 
-const MOOD: Record<SceneKind | 'warm' | 'witty' | 'dramatic' | 'direct', { pos: string[]; neg: string[]; neutral: string[] }> = {
+const MOOD: Record<SceneKind | 'warm' | 'witty' | 'dramatic' | 'direct' | 'doctor', { pos: string[]; neg: string[]; neutral: string[] }> = {
   warm: { pos: ['Oh, nice!', 'Aw, I love that!', 'That sounds great!'], neg: ['Oh no, sorry to hear that.', "Ah, that's not great.", 'Oh dear!'], neutral: ['I see.', 'Ah, OK.', 'Mm, I see.', 'Right, got it.'] },
   witty: { pos: ['Ooh, look at you!', 'Well, that sounds suspiciously fun.'], neg: ['Ah. Classic.', 'Oof. That’s rough.'], neutral: ['Noted.', 'Hm. Fair enough.', 'Fascinating. Go on.'] },
   dramatic: { pos: ['Oh my goodness, amazing!', 'Stop, I love this!'], neg: ['No! That’s terrible!', 'Oh, the drama!'], neutral: ['Wait, really?', 'Ooh, tell me more!', 'Interesting!'] },
@@ -563,17 +672,18 @@ const MOOD: Record<SceneKind | 'warm' | 'witty' | 'dramatic' | 'direct', { pos: 
   service: { pos: ['Great!', 'Lovely!'], neg: ["Oh, I'm sorry about that.", "Oh no, I'm sorry. Let's sort it out."], neutral: ['OK, sure.', 'Of course.', 'Right.'] },
   social: { pos: ['Oh, nice!', 'That sounds great!'], neg: ['Oh no, sorry to hear that.', "Ah, that's not great."], neutral: ['I see.', 'Ah, OK.', 'Oh, right.'] },
   business: { pos: ['Great, good to hear.', "That's great news."], neg: ['I see. Thanks for letting me know.', "Hmm, OK. That's not ideal."], neutral: ['OK, I see.', 'Understood.', "Thanks, that's helpful."] },
+  doctor: { pos: ["Good, that's helpful to know."], neg: ["I'm sorry to hear that.", 'Hmm, OK. Thanks for telling me.'], neutral: ['OK, I see.', 'Mm-hm, OK.', 'Right.'] },
   fun: { pos: ['Ha! OK, I like that.', 'Ooh, nice!'], neg: ['Oh no!', 'Hmm, that’s a shame.'], neutral: ['Hmm, I see…', 'Ha! OK…', 'Really? Hmm.', 'Interesting…'] },
   playful: { pos: ['Ha! I like it.', 'Ooh, bold!'], neg: ['Hmm, not convinced.', 'Ha! That’s no excuse!'], neutral: ['Hmm, interesting argument…', 'Go on…', 'I’m not convinced. Yet.'] },
 };
 
 /** Pick a reaction that matches the mood of what was said (no more "I love that!" to bad news). */
-export function moodReaction(text: string, vibe: string, kind: SceneKind, avoid?: string): string {
+export function moodReaction(text: string, vibe: string, kind: SceneKind, avoid?: string, scene?: string): string {
   const negated = /\bnot (bad|good|great|nice|fun|happy|interesting)\b/i.test(text);
   const neg = (NEG.test(text) && !/\bnot (bad|a problem)\b/i.test(text)) || (negated && !/\bnot bad\b/i.test(text));
   const pos = !neg && POS.test(text);
   // Scene type sets the tone for service, business and playful scenes; the chosen vibe flavours casual chat.
-  const set = kind === 'social' ? MOOD[(vibe as keyof typeof MOOD) in MOOD ? (vibe as 'warm') : 'warm'] : MOOD[kind];
+  const set = scene === 'doctor' ? MOOD.doctor : kind === 'social' ? MOOD[(vibe as keyof typeof MOOD) in MOOD ? (vibe as 'warm') : 'warm'] : MOOD[kind];
   const pool = neg ? set.neg : pos ? set.pos : set.neutral;
   const options = pool.filter((p) => p !== avoid);
   return pickOne(options.length ? options : pool);

@@ -4,10 +4,10 @@ import type { ChatLine, PromptContext } from './prompts';
 import { BANKS } from './offlineBank';
 import { computeStats, tokenize } from '../lib/stats';
 import { aiTask } from './openaiClient';
-import { alreadyAnswered, isBounce, moodReaction, sentences, STUCK, understand, type SceneKind } from './offlineSmart';
+import { alreadyAnswered, isBounce, topicAsked, moodReaction, sentences, STUCK, understand, type SceneKind } from './offlineSmart';
 
 const SERVICE_SCENES = ['coffee', 'airport', 'hotel', 'restaurant', 'shopping', 'directions', 'phone', 'rent', 'doctor'];
-import { EN_BUSINESS_WRAP, EN_CHAT, EN_PLAYFUL_CHAT, EN_SERVICE_CHAT, EN_WORK_SOCIAL } from './offlineEnglish';
+import { EN_BUSINESS_WRAP, EN_CHAT, EN_INTERVIEW_WRAP, EN_PLAYFUL_CHAT, EN_SERVICE_CHAT, EN_WORK_SOCIAL } from './offlineEnglish';
 import type { AiTask } from './prompts';
 
 export interface ConversationEngine {
@@ -179,10 +179,12 @@ export class OfflineEngine implements ConversationEngine {
       };
 
     let lead = [u.echo, u.answer].filter(Boolean).join(' ');
+    let moodOnly = false;
     if (!lead) {
       // Greetings and thanks only count when that's (nearly) all the learner said.
       const intent = b.intents?.find((i) => i.re.test(text) && !/\?/.test(i.re.source) && (tokenize(text).length <= 5 || !i.re.source.includes('hello')));
-      lead = intent && !u.farewell ? this.fresh(intent.lines)[0] : moodReaction(text, this.prefs.vibe, this.sceneKind, this.lastLead);
+      moodOnly = !(intent && !u.farewell);
+      lead = intent && !u.farewell ? this.fresh(intent.lines)[0] : moodReaction(text, this.prefs.vibe, this.sceneKind, this.lastLead, this.prefs.scenarioId);
     }
     this.lastLead = lead;
 
@@ -192,7 +194,15 @@ export class OfflineEngine implements ConversationEngine {
         correction,
       };
 
-    const open = (l: [string, string][] = []) => l.filter((x) => !this.used.has(x[0]) && !alreadyAnswered(x[0], userLines));
+    const aiSaid = history.filter((m) => m.role === 'ai').map((m) => m.text.toLowerCase());
+    const open = (l: [string, string][] = []) =>
+      l.filter((x) => !this.used.has(x[0]) && !alreadyAnswered(x[0], userLines) && !aiSaid.some((a) => a.includes(x[0].toLowerCase())) && !topicAsked(x[0], aiSaid));
+    // The scene is done and the learner just says thanks: close warmly instead of starting a new topic.
+    const sceneDone = !open(this.scene?.followUps).length;
+    if (sceneDone && !u.answer && /^(ok |okay )?(thank you|thanks|thank you so much|thanks a lot|thank you very much)( (doctor|so much|very much|for your (time|help)|for having me))?[.!]*$/i.test(text) && userLines.length >= 4) {
+      const closing = this.prefs.scenarioId === 'doctor' ? 'You’re welcome. Take care, and feel better soon!' : this.prefs.scenarioId === 'interview' ? 'Thank you for coming in. It was lovely to meet you!' : SERVICE_SCENES.includes(this.prefs.scenarioId) ? 'You’re welcome! Have a lovely day.' : 'Thank you too! This was really helpful.';
+      return { reply: `${closing} Tap End to see how you did.`, correction };
+    }
     let follow: string;
     if (u.answer && u.bounce) follow = u.bounce;
     else if (u.ask && !this.used.has(u.ask) && !alreadyAnswered(u.ask, userLines)) {
@@ -202,15 +212,19 @@ export class OfflineEngine implements ConversationEngine {
       // Scene questions in their written order (a barista asks size, then milk, then here or to go).
       const kind = this.sceneKind;
       const workSocial = ['networking', 'smalltalk', 'workday'].includes(this.prefs.scenarioId);
-      const pool = kind === 'business' ? EN_BUSINESS_WRAP : kind === 'service' ? EN_SERVICE_CHAT : kind === 'playful' ? EN_PLAYFUL_CHAT : workSocial ? EN_WORK_SOCIAL : EN_CHAT;
+      const pool = this.prefs.scenarioId === 'interview' ? EN_INTERVIEW_WRAP : kind === 'business' ? EN_BUSINESS_WRAP : kind === 'service' ? EN_SERVICE_CHAT : kind === 'playful' ? EN_PLAYFUL_CHAT : workSocial ? EN_WORK_SOCIAL : EN_CHAT;
       // Service and meeting wrap-ups go in order; small talk can wander.
       const left = open(pool);
-      const next = open(this.scene?.followUps)[0] ?? (kind === 'service' || kind === 'business' ? left[0] : undefined) ?? this.fresh(left.length ? left : pool);
+      const done: [string, string] | undefined =
+        kind === 'service' ? [pick(['Just let me know if you need anything else!', 'Let me know if you need anything!']), ''] : kind === 'business' ? [pick(['Let me know if anything else comes up.', 'Thanks, that covers it for me.']), ''] : undefined;
+      const next = open(this.scene?.followUps)[0] ?? (kind === 'service' || kind === 'business' ? (left[0] ?? done) : undefined) ?? this.fresh(left.length ? left : pool);
       this.used.add(next[0]);
       follow = next[0];
     }
     // Don't stack openers ("Of course. Oh no. What's wrong?") or two questions in a row.
-    if (!u.echo && !u.answer && /^(oh no|ok\b|okay|i see|sure|great|right|thanks|sorry|so,)/i.test(follow)) return { reply: follow, correction };
+    if (moodOnly && /^(oh no|ok\b|okay|i see|sure|great|right|thanks|sorry|so,)/i.test(follow)) return { reply: follow, correction };
+    // "Great to meet you, Maria. Nice! And where…" → drop the scripted "Nice!" when we already reacted.
+    if (lead) follow = follow.replace(/^(nice|great|cool|lovely|ok|okay)[!.,]\s+(?=[A-Z])/i, '');
     if (u.answer && /\?\s*$/.test(u.answer) && !u.echo) return { reply: u.answer, correction };
     return { reply: `${lead} ${follow}`, correction };
   }

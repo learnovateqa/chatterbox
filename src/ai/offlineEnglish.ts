@@ -394,6 +394,12 @@ export const EN_WORK_SOCIAL: Line[] = L(
   'How do you usually spend your weekends?',
 );
 
+/** Interview wrap-up once the interviewer's questions are done. */
+export const EN_INTERVIEW_WRAP: Line[] = L(
+  'Great. Is there anything else you would like us to know about you?',
+  'Thank you. We will let you know by the end of the week. Any final questions?',
+);
+
 /** Playful scenes after their own questions. */
 export const EN_PLAYFUL_CHAT: Line[] = L(
   'Hmm. And what would your best friend say about this?',
@@ -448,6 +454,15 @@ export const EN_RULES: Bank['rules'] = [
   { re: /\bI(?: am|'m) agree\b/i, upgrade: (m) => cap(m[0], 'I agree'), why: '"Agree" is a verb, so you don\'t need "am": "I agree".' },
   { re: /\b(he|she|it) don't\b/i, upgrade: (m) => `${m[1]} doesn't`, why: 'With he / she / it, use "doesn\'t".' },
   { re: /(?<!\b(?:does|did|do|can|could|will|would|should|must|might|may|doesn't|didn't|don't|won't|can't|cannot|let|make|help|to)\s)\b(he|she|it) (have(?! to\b)|go|want|like|need|live|work)\b/i, upgrade: (m) => `${m[1]} ${m[2] === 'have' ? 'has' : m[2] === 'go' ? 'goes' : m[2] + 's'}`, why: 'With he / she / it in the present, add -s to the verb (have → has).' },
+  { re: /\bchilds\b/i, upgrade: () => 'children', why: '"Child" has an irregular plural: one child, two children.' },
+  { re: /\bmy (stomach|head|back|leg|arm|tooth|throat|foot|knee|ear|eye|chest) hurt\b(?! me)/i, upgrade: (m) => `my ${m[1]} hurts`, why: 'With one thing (my stomach = it), add -s: "my stomach hurts".' },
+  { re: /\byesterday night\b/i, upgrade: () => 'last night', why: 'We say "last night", not "yesterday night".' },
+  { re: /\bI(?:'m| am) (teacher|nurse|doctor|engineer|student|driver|cook|chef|cleaner|manager|accountant|designer|developer|lawyer|cashier|waiter|receptionist|secretary|mechanic)\b/i, upgrade: (m) => `I'm ${/^[aeiou]/i.test(m[1]) ? 'an' : 'a'} ${m[1]}`, why: 'Jobs need "a" or "an": "I\'m a teacher", "I\'m an engineer".' },
+  { re: /\bI (like|love|enjoy) very much (\w+)/i, upgrade: (m) => `I really ${m[1]} ${m[2] === 'cook' ? 'cooking' : m[2]}`, why: 'Put "very much" at the end, or say "I really like…": "I really like cooking".' },
+  { re: /^where you (live|work|from|go)\b/i, upgrade: (m) => (m[1] === 'from' ? 'Where are you from' : `Where do you ${m[1]}`), why: 'Questions need a helper verb: "Where do you live?"' },
+  { re: /^you (like|have|live|work|want|speak|know) (\w+)/i, upgrade: (m) => `Do you ${m[1]} ${m[2]}`, why: 'Start yes/no questions with "Do": "Do you like Doha?"' },
+  { re: /^me ([a-z]+)$/i, upgrade: (m) => `I'm ${m[1][0].toUpperCase()}${m[1].slice(1)}`, why: 'Introduce yourself with "I\'m…" or "My name is…".' },
+  { re: /\bI go to (?!the |work|school|bed|sleep)([A-Z]?[a-z]+)\b(?= *$)/i, upgrade: (m) => `I'm going to ${m[1][0].toUpperCase()}${m[1].slice(1)}`, why: 'For a trip happening now or soon, use "I\'m going to…".' },
   { re: /\b(I have|I've got) (\d+|one|two|three|four|five|six|seven|eight|nine|ten|many) years (experience)\b/i, upgrade: (m) => `${m[1]} ${m[2]} years of experience`, why: 'Say "years of experience": "I have 5 years of experience".' },
   { re: /\bI have (\d+) years(?: old)?\b(?! (?:of|in|as|at|working|teaching|experience|here|there|ago|old)\b)(?! (?:daughter|son|child|kid|boy|girl)\b)/i, upgrade: (m) => `I'm ${m[1]} years old`, why: 'In English, use "be" for age: "I\'m 25 (years old)".' },
   { re: /\bfrom (Philippines|Netherlands|United States|United Kingdom|United Arab Emirates|UAE|USA|UK|Maldives|Czech Republic|Dominican Republic)\b/, upgrade: (m) => `from the ${m[1]}`, why: 'Some country names need "the": the Philippines, the UK, the USA, the UAE.' },
