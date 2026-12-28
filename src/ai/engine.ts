@@ -4,10 +4,10 @@ import type { ChatLine, PromptContext } from './prompts';
 import { BANKS } from './offlineBank';
 import { computeStats, tokenize } from '../lib/stats';
 import { aiTask } from './openaiClient';
-import { alreadyAnswered, isBounce, sentences, STUCK, understand } from './offlineSmart';
+import { alreadyAnswered, isBounce, moodReaction, sentences, STUCK, understand, type SceneKind } from './offlineSmart';
 
 const SERVICE_SCENES = ['coffee', 'airport', 'hotel', 'restaurant', 'shopping', 'directions', 'phone', 'rent', 'doctor'];
-import { EN_BUSINESS_CHAT, EN_CHAT, EN_SERVICE_CHAT } from './offlineEnglish';
+import { EN_BUSINESS_WRAP, EN_CHAT, EN_PLAYFUL_CHAT, EN_SERVICE_CHAT, EN_WORK_SOCIAL } from './offlineEnglish';
 import type { AiTask } from './prompts';
 
 export interface ConversationEngine {
@@ -146,6 +146,16 @@ export class OfflineEngine implements ConversationEngine {
    * learner's questions in character, and never ask about something they
    * already told us.
    */
+  private lastLead = '';
+  private get sceneKind(): SceneKind {
+    const id = this.prefs.scenarioId;
+    if (SERVICE_SCENES.includes(id)) return 'service';
+    if (['art', 'cereal'].includes(id)) return 'playful';
+    if (['pineapples', 'dinner'].includes(id)) return 'fun';
+    if (['networking', 'smalltalk', 'intro', 'workday'].includes(id) || !this.business) return 'social';
+    return 'business';
+  }
+
   private englishTurn(history: Message[], lastUser: Message): TurnResult {
     const b = this.bank;
     const text = lastUser.text.trim();
@@ -171,10 +181,10 @@ export class OfflineEngine implements ConversationEngine {
     let lead = [u.echo, u.answer].filter(Boolean).join(' ');
     if (!lead) {
       // Greetings and thanks only count when that's (nearly) all the learner said.
-      const intent = b.intents?.find((i) => i.re.test(text) && (tokenize(text).length <= 5 || !i.re.source.includes('hello')));
-      const vibeLines = (this.business && b.businessReactions?.[this.prefs.vibe]) || b.vibe[this.prefs.vibe];
-      lead = this.fresh(intent && !u.farewell ? intent.lines : vibeLines)[0];
+      const intent = b.intents?.find((i) => i.re.test(text) && !/\?/.test(i.re.source) && (tokenize(text).length <= 5 || !i.re.source.includes('hello')));
+      lead = intent && !u.farewell ? this.fresh(intent.lines)[0] : moodReaction(text, this.prefs.vibe, this.sceneKind, this.lastLead);
     }
+    this.lastLead = lead;
 
     if (u.farewell)
       return {
@@ -190,11 +200,18 @@ export class OfflineEngine implements ConversationEngine {
       this.used.add(u.ask);
     } else {
       // Scene questions in their written order (a barista asks size, then milk, then here or to go).
-      const pool = this.business ? EN_BUSINESS_CHAT : SERVICE_SCENES.includes(this.prefs.scenarioId) ? EN_SERVICE_CHAT : EN_CHAT;
-      const next = open(this.scene?.followUps)[0] ?? this.fresh(open(pool).length ? open(pool) : pool);
+      const kind = this.sceneKind;
+      const workSocial = ['networking', 'smalltalk', 'workday'].includes(this.prefs.scenarioId);
+      const pool = kind === 'business' ? EN_BUSINESS_WRAP : kind === 'service' ? EN_SERVICE_CHAT : kind === 'playful' ? EN_PLAYFUL_CHAT : workSocial ? EN_WORK_SOCIAL : EN_CHAT;
+      // Service and meeting wrap-ups go in order; small talk can wander.
+      const left = open(pool);
+      const next = open(this.scene?.followUps)[0] ?? (kind === 'service' || kind === 'business' ? left[0] : undefined) ?? this.fresh(left.length ? left : pool);
       this.used.add(next[0]);
       follow = next[0];
     }
+    // Don't stack openers ("Of course. Oh no. What's wrong?") or two questions in a row.
+    if (!u.echo && !u.answer && /^(oh no|ok\b|okay|i see|sure|great|right|thanks|sorry|so,)/i.test(follow)) return { reply: follow, correction };
+    if (u.answer && /\?\s*$/.test(u.answer) && !u.echo) return { reply: u.answer, correction };
     return { reply: `${lead} ${follow}`, correction };
   }
 
@@ -202,7 +219,7 @@ export class OfflineEngine implements ConversationEngine {
     const rules = this.business ? [...this.bank.rules, ...(this.bank.businessRules ?? [])] : this.bank.rules;
     for (const rule of rules) {
       const m = text.match(rule.re);
-      if (m) return { original: m[0], upgrade: rule.upgrade(m), explanation: rule.why };
+      if (m) return { original: m[0].trim(), upgrade: rule.upgrade(m).trim(), explanation: rule.why };
     }
     return null;
   }

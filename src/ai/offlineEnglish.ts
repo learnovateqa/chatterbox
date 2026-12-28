@@ -376,6 +376,32 @@ export const EN_SERVICE_CHAT: Line[] = L(
   'Is this your first time in the city?',
 );
 
+/** Business meetings once the agenda is done: wrap up like a real meeting. */
+export const EN_BUSINESS_WRAP: Line[] = L(
+  'OK, great. Is there anything else we should cover?',
+  'Perfect. Could you send me a short summary by email?',
+  "Thanks, this was really useful. Shall we talk again next week?",
+  'Great. So what are the next steps on your side?',
+);
+
+/** Work small talk and networking once the scene's own questions run out. */
+export const EN_WORK_SOCIAL: Line[] = L(
+  'Which company are you with?',
+  'What are you working on at the moment?',
+  'Are you staying for the drinks later?',
+  'Have you been to this city before?',
+  'Do you travel much for work?',
+  'How do you usually spend your weekends?',
+);
+
+/** Playful scenes after their own questions. */
+export const EN_PLAYFUL_CHAT: Line[] = L(
+  'Hmm. And what would your best friend say about this?',
+  'OK, final question: would you do it again?',
+  'Be honest, are you joking with me?',
+  'Fine. Convince me in one sentence.',
+);
+
 /** Same idea for business scenes. */
 export const EN_BUSINESS_CHAT: Line[] = L(
   "What's the biggest project you're working on right now?",
