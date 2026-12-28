@@ -4,6 +4,10 @@ import type { ChatLine, PromptContext } from './prompts';
 import { BANKS } from './offlineBank';
 import { computeStats, tokenize } from '../lib/stats';
 import { aiTask } from './openaiClient';
+import { alreadyAnswered, isBounce, sentences, STUCK, understand } from './offlineSmart';
+
+const SERVICE_SCENES = ['coffee', 'airport', 'hotel', 'restaurant', 'shopping', 'directions', 'phone', 'rent', 'doctor'];
+import { EN_BUSINESS_CHAT, EN_CHAT, EN_SERVICE_CHAT } from './offlineEnglish';
 import type { AiTask } from './prompts';
 
 export interface ConversationEngine {
@@ -119,6 +123,7 @@ export class OfflineEngine implements ConversationEngine {
       this.used.add(o[0]);
       return { reply: o[0], translation: this.gloss(o[1]), correction: null };
     }
+    if (this.prefs.targetLang === 'en') return this.englishTurn(history, lastUser);
     const short = tokenize(lastUser.text).length <= 2;
     const intent = b.intents?.find((i) => i.re.test(lastUser.text.trim()));
     const vibeLines = (this.business && b.businessReactions?.[this.prefs.vibe]) || b.vibe[this.prefs.vibe];
@@ -134,6 +139,63 @@ export class OfflineEngine implements ConversationEngine {
       translation: this.gloss(`${react[1]} ${follow[1]}`),
       correction: this.correct(lastUser.text),
     };
+  }
+
+  /**
+   * English (most learners): react to what was actually said, answer the
+   * learner's questions in character, and never ask about something they
+   * already told us.
+   */
+  private englishTurn(history: Message[], lastUser: Message): TurnResult {
+    const b = this.bank;
+    const text = lastUser.text.trim();
+    const idx = history.lastIndexOf(lastUser);
+    const lastAi = [...history.slice(0, idx)].reverse().find((m) => m.role === 'ai')?.text ?? '';
+    let lastAiQ = sentences(lastAi).filter((x) => x.endsWith('?')).pop() ?? '';
+    // "How about you?" can't be re-asked on its own: turn the learner's own question back to them.
+    if (isBounce(lastAiQ)) {
+      const theirs = [...history.slice(0, idx)].reverse().find((m) => m.role === 'user')?.text.trim().replace(/[.!?]*$/, '');
+      lastAiQ = theirs ? `${theirs[0].toUpperCase()}${theirs.slice(1)}?` : '';
+    }
+    const userLines = history.filter((m) => m.role === 'user').map((m) => m.text);
+    const u = understand(text, this.prefs.scenarioId, lastAi, this.business, userLines);
+    const correction = this.correct(text);
+
+    // Stuck: reassure and ask the same thing again.
+    if (STUCK.test(text))
+      return {
+        reply: lastAiQ ? `No worries, take your time! ${lastAiQ}` : `No worries! ${this.fresh(b.stuck)[0]}`,
+        correction: null,
+      };
+
+    let lead = [u.echo, u.answer].filter(Boolean).join(' ');
+    if (!lead) {
+      // Greetings and thanks only count when that's (nearly) all the learner said.
+      const intent = b.intents?.find((i) => i.re.test(text) && (tokenize(text).length <= 5 || !i.re.source.includes('hello')));
+      const vibeLines = (this.business && b.businessReactions?.[this.prefs.vibe]) || b.vibe[this.prefs.vibe];
+      lead = this.fresh(intent && !u.farewell ? intent.lines : vibeLines)[0];
+    }
+
+    if (u.farewell)
+      return {
+        reply: `${u.echo ? `${u.echo} ` : ''}${pick(['It was so nice talking to you!', 'Lovely chatting with you!', 'Great conversation!'])} See you soon! Tap End to see how you did.`,
+        correction,
+      };
+
+    const open = (l: [string, string][] = []) => l.filter((x) => !this.used.has(x[0]) && !alreadyAnswered(x[0], userLines));
+    let follow: string;
+    if (u.answer && u.bounce) follow = u.bounce;
+    else if (u.ask && !this.used.has(u.ask) && !alreadyAnswered(u.ask, userLines)) {
+      follow = u.ask;
+      this.used.add(u.ask);
+    } else {
+      // Scene questions in their written order (a barista asks size, then milk, then here or to go).
+      const pool = this.business ? EN_BUSINESS_CHAT : SERVICE_SCENES.includes(this.prefs.scenarioId) ? EN_SERVICE_CHAT : EN_CHAT;
+      const next = open(this.scene?.followUps)[0] ?? this.fresh(open(pool).length ? open(pool) : pool);
+      this.used.add(next[0]);
+      follow = next[0];
+    }
+    return { reply: `${lead} ${follow}`, correction };
   }
 
   private correct(text: string): Correction | null {

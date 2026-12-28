@@ -57,6 +57,7 @@ If TTS fails, playback falls back to `speechSynthesis` automatically.
 - **28 native languages** for translations, hints and explanations. Your own language is detected from the browser.
 - **17 scenes**, including everyday ones: introducing yourself, café, airport, hotel, restaurant, shop returns, directions, phone bookings and a first day at work.
 - **Tap any word** in Chatterbox's replies to see its pronunciation, meaning and an example, and save it to your flashcards (uses the free [dictionaryapi.dev](https://dictionaryapi.dev)).
+- **Basic mode listens to what you say (English):** Chatty uses your name, reacts to your job, country and hobbies, asks a follow-up about your answer, answers your questions in character (prices, times, its own life), bounces personal questions back ("What about you?"), never re-asks something you already told it, keeps service scenes in a natural order (size → milk → here or to go), re-asks gently when you're stuck, and says goodbye properly. See `src/ai/offlineSmart.ts`.
 - **The free offline mode is properly useful in English:** questions written for each scene, easier questions at A1–A2, natural reactions to greetings, thanks and questions, and 30+ checks for the mistakes English learners make most often:
   - "I am agree"
   - "I have 25 years"

@@ -20,12 +20,15 @@ export const EN_SCENES: Record<string, { openers: Line[]; followUps: Line[] }> =
       'Do you have any brothers or sisters?',
       "What's your favourite food?",
       'Why are you learning English?',
+      'Do you like living here?',
+      'What do you miss most about home?',
+      'Do you know any good places to eat around here?',
     ),
   },
   coffee: {
     openers: L("Hi there! What can I get for you today?", "Morning! What are you having?"),
     followUps: L(
-      'Sure. What size would you like — small, medium or large?',
+      'What size would you like — small, medium or large?',
       'Any milk? We have regular, oat and almond.',
       'Is that for here or to go?',
       'Would you like anything to eat with that?',
@@ -345,6 +348,46 @@ export const EN_EASY: Line[] = L(
   'Really? Why?',
 );
 
+/** Real small-talk questions for when a scene's own questions run out (English). */
+export const EN_CHAT: Line[] = L(
+  'What did you do last weekend?',
+  'Do you cook at home? What do you make?',
+  "What's the best place to visit in your country?",
+  'What kind of music do you like?',
+  'Have you got any plans for this week?',
+  'Do you prefer the beach or the mountains?',
+  'What do you usually do after work?',
+  'Do you like watching movies? What was the last one you saw?',
+  "What's something you're really good at?",
+  'If you had a free day tomorrow, what would you do?',
+  'Do you have a favourite place in this city?',
+  'What did you eat for breakfast today?',
+  "What's the weather like where you're from?",
+  'Are you a morning person or a night person?',
+  "What's one thing you want to learn this year?",
+);
+
+/** For shop, café and hotel staff once their own questions run out. */
+export const EN_SERVICE_CHAT: Line[] = L(
+  'Is there anything else I can help you with?',
+  'Have you been here before?',
+  'Any plans for the rest of the day?',
+  'Are you from around here?',
+  'Is this your first time in the city?',
+);
+
+/** Same idea for business scenes. */
+export const EN_BUSINESS_CHAT: Line[] = L(
+  "What's the biggest project you're working on right now?",
+  'How long have you been in your current role?',
+  'What do you enjoy most about your job?',
+  "What's a typical day like for you at work?",
+  'Do you prefer working from home or in the office?',
+  'How big is your team?',
+  "What's the next step on your side?",
+  'Is there anything you need from us to move forward?',
+);
+
 export const EN_INTENTS: { re: RegExp; lines: Line[] }[] = [
   { re: /^(hi|hello|hey|hiya|good (morning|afternoon|evening))\b/i, lines: L('Hi! Nice to see you.', 'Hello! Lovely to meet you.') },
   { re: /\b(thank you|thanks|cheers)\b/i, lines: L("You're welcome!", 'No problem at all!', 'My pleasure!') },
@@ -357,7 +400,12 @@ export const EN_INTENTS: { re: RegExp; lines: Line[] }[] = [
   },
 ];
 
-const PAST: Record<string, string> = { go: 'went', eat: 'ate', see: 'saw', have: 'had', buy: 'bought', make: 'made', do: 'did', come: 'came', take: 'took', get: 'got', meet: 'met', watch: 'watched', play: 'played', visit: 'visited', work: 'worked' };
+const PAST: Record<string, string> = {
+  go: 'went', eat: 'ate', see: 'saw', have: 'had', buy: 'bought', make: 'made', do: 'did', come: 'came', take: 'took', get: 'got', meet: 'met',
+  send: 'sent', write: 'wrote', speak: 'spoke', tell: 'told', give: 'gave', leave: 'left', sleep: 'slept', drink: 'drank', drive: 'drove', pay: 'paid', find: 'found', think: 'thought', begin: 'began', forget: 'forgot', lose: 'lost', spend: 'spent',
+  watch: 'watched', play: 'played', visit: 'visited', work: 'worked', finish: 'finished', call: 'called', start: 'started', complete: 'completed', talk: 'talked', ask: 'asked', help: 'helped', clean: 'cleaned', cook: 'cooked', check: 'checked', fix: 'fixed', prepare: 'prepared', review: 'reviewed', update: 'updated', walk: 'walked', stay: 'stayed', travel: 'travelled', study: 'studied', try: 'tried', move: 'moved', open: 'opened', close: 'closed', email: 'emailed', present: 'presented', plan: 'planned', stop: 'stopped', wait: 'waited', listen: 'listened', arrive: 'arrived', change: 'changed', share: 'shared',
+};
+const PAST_RE = Object.keys(PAST).join('|');
 const BASE: Record<string, string> = { went: 'go', saw: 'see', came: 'come', ate: 'eat', took: 'take', bought: 'buy', got: 'get', made: 'make', had: 'have', did: 'do', met: 'meet', said: 'say', told: 'tell', wrote: 'write', gave: 'give' };
 const UNCOUNT: Record<string, string> = { informations: 'information', advices: 'advice', furnitures: 'furniture', homeworks: 'homework', luggages: 'luggage', equipments: 'equipment', feedbacks: 'feedback', knowledges: 'knowledge', moneys: 'money' };
 const cap = (orig: string, s: string) => (/^[A-Z]/.test(orig) ? s[0].toUpperCase() + s.slice(1) : s);
@@ -374,7 +422,11 @@ export const EN_RULES: Bank['rules'] = [
   { re: /\bI(?: am|'m) agree\b/i, upgrade: (m) => cap(m[0], 'I agree'), why: '"Agree" is a verb, so you don\'t need "am": "I agree".' },
   { re: /\b(he|she|it) don't\b/i, upgrade: (m) => `${m[1]} doesn't`, why: 'With he / she / it, use "doesn\'t".' },
   { re: /(?<!\b(?:does|did|do|can|could|will|would|should|must|might|may|doesn't|didn't|don't|won't|can't|cannot|let|make|help|to)\s)\b(he|she|it) (have(?! to\b)|go|want|like|need|live|work)\b/i, upgrade: (m) => `${m[1]} ${m[2] === 'have' ? 'has' : m[2] === 'go' ? 'goes' : m[2] + 's'}`, why: 'With he / she / it in the present, add -s to the verb (have → has).' },
-  { re: /\bI have (\d+) years(?: old)?\b/i, upgrade: (m) => `I'm ${m[1]} years old`, why: 'In English, use "be" for age: "I\'m 25 (years old)".' },
+  { re: /\b(I have|I've got) (\d+|one|two|three|four|five|six|seven|eight|nine|ten|many) years (experience)\b/i, upgrade: (m) => `${m[1]} ${m[2]} years of experience`, why: 'Say "years of experience": "I have 5 years of experience".' },
+  { re: /\bI have (\d+) years(?: old)?\b(?! (?:of|in|as|at|working|teaching|experience|here|there|ago|old)\b)(?! (?:daughter|son|child|kid|boy|girl)\b)/i, upgrade: (m) => `I'm ${m[1]} years old`, why: 'In English, use "be" for age: "I\'m 25 (years old)".' },
+  { re: /\bfrom (Philippines|Netherlands|United States|United Kingdom|United Arab Emirates|UAE|USA|UK|Maldives|Czech Republic|Dominican Republic)\b/, upgrade: (m) => `from the ${m[1]}`, why: 'Some country names need "the": the Philippines, the UK, the USA, the UAE.' },
+  { re: /\bI (live|work|stay|study) ((?:in|at) \w+ |here |there )?(?:since|for) (\d+|two|three|four|five|six|seven|eight|nine|ten|many|a few) (years|months|weeks)\b/i, upgrade: (m) => `I've ${{ live: 'lived', work: 'worked', stay: 'stayed', study: 'studied' }[m[1].toLowerCase()]} ${m[2] ?? ''}for ${m[3]} ${m[4]}`, why: 'For something that started in the past and is still true, use the present perfect + "for": "I\'ve lived here for 5 years".' },
+  { re: /\b(?:live|living|lived|work|working|worked|stay|staying) (?:in \w+ )?since (\d+|two|three|four|five|six|seven|eight|nine|ten|many|a few) (years|months|weeks)\b/i, upgrade: (m) => m[0].replace(/since/i, 'for'), why: 'Use "for" + a length of time ("for 5 years"), and "since" + a starting point ("since 2020").' },
   { re: /\bI(?: am|'m) (\d+) years(?! old)\b/i, upgrade: (m) => `I'm ${m[1]} years old`, why: 'Say "years old", or just the number: "I\'m 25".' },
   { re: /\bmake (a|some) (photo|photos|picture|pictures)\b/i, upgrade: (m) => `take ${m[1]} ${m[2]}`, why: 'We "take" photos in English, not "make" them.' },
   { re: /\bpeople is\b/i, upgrade: (m) => cap(m[0], 'people are'), why: '"People" is plural, so use "are".' },
@@ -389,8 +441,8 @@ export const EN_RULES: Bank['rules'] = [
   { re: /\bborrow me\b/i, upgrade: (m) => cap(m[0], 'lend me'), why: 'You "lend" something to someone; you "borrow" something from someone.' },
   { re: /\bmore (better|easier|bigger|faster|cheaper|worse|happier|smaller|older|younger)\b/i, upgrade: (m) => m[1], why: 'This word is already a comparative — no need for "more".' },
   { re: /\b(didn't|did not|doesn't|does not|don't|do not) (went|saw|came|ate|took|bought|got|made|had|did|met|said|told|wrote|gave)\b/i, upgrade: (m) => `${m[1]} ${BASE[m[2].toLowerCase()]}`, why: 'After did / does / do, use the base verb: "didn\'t go".' },
-  { re: /\byesterday,? I (go|eat|see|have|buy|make|do|come|take|get|meet|watch|play|visit|work)\b/i, upgrade: (m) => `${m[0].split(/\s+I\s+/i)[0]} I ${PAST[m[1].toLowerCase()]}`, why: 'For finished past time (yesterday, last week), use the past tense.' },
-  { re: /\blast (week|night|year|month|weekend),? I (go|eat|see|have|buy|make|do|come|take|get|meet|watch|play|visit|work)\b/i, upgrade: (m) => cap(m[0], `last ${m[1]} I ${PAST[m[2].toLowerCase()]}`), why: 'For finished past time (yesterday, last week), use the past tense.' },
+  { re: new RegExp(`\\b(yesterday|last (?:week|night|year|month|weekend|monday|friday)|this morning|(?:two|three|\\d+) days ago),? (I|we|he|she|they) (${PAST_RE})\\b(?!(?<=\\bhave) (?:to|been)\\b)`, 'i'), upgrade: (m) => `${m[1]} ${m[2]} ${PAST[m[3].toLowerCase()]}`, why: 'For finished past time (yesterday, last week), use the past tense: "yesterday I finished".' },
+  { re: new RegExp(`\\b(I|we|they) (${PAST_RE}) (?:\\w+ ){0,4}(yesterday|last (?:week|night|year|month|weekend))\\b`, 'i'), upgrade: (m) => m[0].replace(new RegExp(`\\b${m[2]}\\b`), PAST[m[2].toLowerCase()]), why: 'For finished past time (yesterday, last week), use the past tense.' },
   { re: /\b(depend|depends|depending) of\b/i, upgrade: (m) => `${m[1]} on`, why: 'In English it is "depend on".' },
   { re: /\bmarried with\b/i, upgrade: () => 'married to', why: 'We say "married to someone".' },
   { re: /\blook(s|ing)? forward to (see|meet|hear|visit|work|talk)\b/i, upgrade: (m) => `look${m[1] ?? ''} forward to ${m[2].replace(/e$/, '')}ing`, why: '"Look forward to" is followed by -ing: "I look forward to meeting you".' },
