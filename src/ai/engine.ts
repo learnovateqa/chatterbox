@@ -4,7 +4,7 @@ import type { ChatLine, PromptContext } from './prompts';
 import { BANKS } from './offlineBank';
 import { computeStats, tokenize } from '../lib/stats';
 import { aiTask } from './openaiClient';
-import { alreadyAnswered, isBounce, topicAsked, moodReaction, sentences, STUCK, understand, type SceneKind } from './offlineSmart';
+import { alreadyAnswered, helpReply, isBounce, topicAsked, moodReaction, sentences, STUCK, understand, type SceneKind } from './offlineSmart';
 
 const SERVICE_SCENES = ['coffee', 'airport', 'hotel', 'restaurant', 'shopping', 'directions', 'phone', 'rent', 'doctor'];
 import { EN_BUSINESS_WRAP, EN_CHAT, EN_INTERVIEW_WRAP, EN_PLAYFUL_CHAT, EN_SERVICE_CHAT, EN_WORK_SOCIAL } from './offlineEnglish';
@@ -161,7 +161,7 @@ export class OfflineEngine implements ConversationEngine {
     const text = lastUser.text.trim();
     const idx = history.lastIndexOf(lastUser);
     const lastAi = [...history.slice(0, idx)].reverse().find((m) => m.role === 'ai')?.text ?? '';
-    let lastAiQ = sentences(lastAi).filter((x) => x.endsWith('?')).pop() ?? '';
+    let lastAiQ = sentences(lastAi).filter((x) => x.endsWith('?')).pop() ?? sentences(lastAi).filter((x) => /^(tell me|describe|give me|talk about|explain)\b/i.test(x)).pop() ?? '';
     // "How about you?" can't be re-asked on its own: turn the learner's own question back to them.
     if (isBounce(lastAiQ)) {
       const theirs = [...history.slice(0, idx)].reverse().find((m) => m.role === 'user')?.text.trim().replace(/[.!?]*$/, '');
@@ -170,6 +170,10 @@ export class OfflineEngine implements ConversationEngine {
     const userLines = history.filter((m) => m.role === 'user').map((m) => m.text);
     const u = understand(text, this.prefs.scenarioId, lastAi, this.business, userLines);
     const correction = this.correct(text);
+
+    // Asking for help ("repeat please", "what does refund mean?", "slowly please"): help, don't move on.
+    const help = helpReply(text, lastAiQ, lastAi);
+    if (help) return { reply: help, correction: null };
 
     // Stuck: reassure and ask the same thing again.
     if (STUCK.test(text))
@@ -186,6 +190,8 @@ export class OfflineEngine implements ConversationEngine {
       moodOnly = !(intent && !u.farewell);
       lead = intent && !u.farewell ? this.fresh(intent.lines)[0] : moodReaction(text, this.prefs.vibe, this.sceneKind, this.lastLead, this.prefs.scenarioId);
     }
+    // Never say the exact same reaction twice in a row.
+    if (lead && lead === this.lastLead) lead = moodReaction(text, this.prefs.vibe, this.sceneKind, this.lastLead, this.prefs.scenarioId);
     this.lastLead = lead;
 
     if (u.farewell)
@@ -204,7 +210,8 @@ export class OfflineEngine implements ConversationEngine {
       return { reply: `${closing} Tap End to see how you did.`, correction };
     }
     let follow: string;
-    if (u.answer && u.bounce) follow = u.bounce;
+    if (u.repeat && lastAiQ) follow = lastAiQ;
+    else if (u.answer && u.bounce) follow = u.bounce;
     else if (u.ask && !this.used.has(u.ask) && !alreadyAnswered(u.ask, userLines)) {
       follow = u.ask;
       this.used.add(u.ask);
@@ -224,7 +231,7 @@ export class OfflineEngine implements ConversationEngine {
     // Don't stack openers ("Of course. Oh no. What's wrong?") or two questions in a row.
     if (moodOnly && /^(oh no|ok\b|okay|i see|sure|great|right|thanks|sorry|so,)/i.test(follow)) return { reply: follow, correction };
     // "Great to meet you, Maria. Nice! And where…" → drop the scripted "Nice!" when we already reacted.
-    if (lead) follow = follow.replace(/^(nice|great|cool|lovely|ok|okay)[!.,]\s+(?=[A-Z])/i, '');
+    if (lead) follow = follow.replace(/^(?:[Nn]ice|[Gg]reat|[Cc]ool|[Ll]ovely|OK|Ok|[Oo]kay)[!.,]\s+(?=[A-Z])/, '');
     if (u.answer && /\?\s*$/.test(u.answer) && !u.echo) return { reply: u.answer, correction };
     return { reply: `${lead} ${follow}`, correction };
   }

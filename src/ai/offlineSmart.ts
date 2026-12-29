@@ -139,7 +139,7 @@ const placeName = (raw: string) => {
   return /^(Philippines|Netherlands|United States|United Kingdom|United Arab Emirates|UAE|USA|UK|Maldives|Czech Republic|Dominican Republic)$/.test(name) ? `the ${name}` : name;
 };
 
-type Echo = { line: string; ask?: string; name?: string; weak?: boolean };
+type Echo = { line: string; ask?: string; name?: string; weak?: boolean; repeat?: boolean };
 type Detector = (t: string, ctx: { business: boolean; scene: string; lastAi: string }) => Echo | null;
 
 const JOB_ASK: [RegExp, string[]][] = [
@@ -156,10 +156,39 @@ const SHORT_OK = ['perfect!', 'great!', 'lovely!', 'no problem.'];
 const NOT_NAME = /^(from|fine|good|okay|ok|not|very|so|here|happy|tired|sorry|a|an|the|and|i|im|me|going|just|really|working|looking|in|at|on|done|ready|back|new|married|single|learning|trying|sure|glad|well|great|busy|hungry|late|feeling|teacher|nurse|doctor|engineer|student|living|staying|still|also|thinking|calling|interested|excited|sick|bored|alright|thirsty|cold|hot|okay|fine|pleased|delighted|happy|lost|finished|leaving|moving|pretty|quite|so|too|afraid|not|no|yes|good|thank|thanks|always|never|usually|sometimes|from)$/i;
 
 const DETECTORS: Detector[] = [
+  // "My English is not good" → encourage
+  (t) => (SELF_DOUBT.test(t) ? { line: "Hey, your English is good! You're doing really well. Take your time." } : null),
+  // Family member is sick
+  (t) => (/\bmy (baby|son|daughter|kids?|child|children|mother|mom|mum|father|dad|husband|wife|sister|brother) (is|are|was|got) (sick|ill|unwell|not well|in (the )?hospital)\b/i.test(t) ? { line: "Oh no, I'm so sorry! Of course, family comes first. I hope they feel better soon." } : null),
+  // Compliments
+  (t) => (/^(nice|beautiful|lovely|great|amazing|cool) (photos?|pictures?|place|house|home|office|room|food|coffee|dress|shirt|shoes)\b/i.test(t) ? { line: pickOne(['Aww, thank you!', 'Oh, thank you so much!']) } : null),
+  // Spelling a name: "a n a"
+  (t, c) => {
+    const m = t.match(/^(?:yes,? |it'?s |its )?((?:[a-z][ -]){2,}[a-z])$/i);
+    if (!m) return null;
+    const spelled = m[1].replace(/[ -]/g, '').toUpperCase().split('').join('-');
+    return { line: `Perfect, ${spelled}. Thank you!`, repeat: /\bnumber|email\b/i.test(c.lastAi) };
+  },
+  // "I have a booking" with no name yet
+  (t, c) => (['hotel', 'restaurant'].includes(c.scene) && /\b(i|we) (have|got|made) (a |an )?(booking|reservation)\b/i.test(t) && !/\b(under|name|for \w+ at)\b/i.test(t) ? { line: 'Great!', ask: 'What name is the booking under?' } : null),
+  // Phone service: "i want cut my hair"
+  (t, c) => {
+    if (c.scene !== 'phone') return null;
+    const what = /\b(cut|haircut|trim)\b/i.test(t) ? 'A haircut' : /\b(colou?r|dye)\b/i.test(t) ? 'A colour' : /\bnails?\b/i.test(t) ? 'Nails' : /\bcleaning\b/i.test(t) ? 'A cleaning' : null;
+    return what ? { line: `${what}, lovely!` } : null;
+  },
+  // Short answer to a social/work question: "sales", "hr"
+  (t, c) => {
+    if (!/\b(which team|what team|department|working on|what do you do|your job|what kind of work)\b/i.test(c.lastAi) || /weakness/i.test(c.lastAi) || t.split(' ').length > 3 || isQuestion(t) || /^(yes|no|ok|good|fine|um|not)/i.test(t)) return null;
+    const said = strip(t).replace(/^(in |the |in the )/i, '').replace(/ team$/i, '');
+    if (!said || BOUNCE.test(t)) return null;
+    const nice = said.length <= 3 ? said.toUpperCase() : capFirst(said);
+    return { line: pickOne([`${nice}, nice!`, `Oh, ${said.length <= 3 ? nice : said}! Cool.`]) };
+  },
   // Rent: haggling
   (t, c) => (c.scene === 'rent' && /\b(expensive|too much|a lot|high|pricey)\b/i.test(t) && !isQuestion(t) ? { line: "Hmm, it's a fair price for this area, but I'm happy to talk." } : null),
   // Something went wrong with the order / room
-  (t, c) => (SERVICE.includes(c.scene) && /\b(not what i ordered|wrong (order|dish|food|drink|room|size)|is cold|too (salty|spicy|cold)|hair in|dirty|doesn'?t work|not working|broken|no hot water)\b/i.test(t) ? { line: c.scene === 'hotel' ? "Oh, I'm so sorry! I'll send someone up right away." : "Oh, I'm so sorry about that! I'll fix it right away." } : null),
+  (t, c) => (SERVICE.includes(c.scene) && /\b(not what i ordered|wrong (order|dish|food|drink|room|size)|is cold|too (salty|spicy|cold)|hair in|dirty|doesn'?t work|not working|broken|no hot water|hole|stain|torn|ripped|problem|missing|scratch(ed)?)\b/i.test(t) && !isQuestion(t) ? { line: c.scene === 'hotel' ? "Oh, I'm so sorry! I'll send someone up right away." : c.scene === 'shopping' ? pickOne(["Oh no, I'm sorry about that! Let's sort it out.", "Oh dear, I'm sorry! We can definitely help."]) : "Oh, I'm so sorry about that! I'll fix it right away." } : null),
   // Drinks/food ordered without "have": "just water for me and a coke for my husband"
   (t, c) => {
     if (!['coffee', 'restaurant'].includes(c.scene) || isQuestion(t)) return null;
@@ -208,18 +237,20 @@ const DETECTORS: Detector[] = [
   (t) => (/^((ok|okay|sure|yes|yeah),? )?(here (is|are|it is|you are|you go)|this is my (passport|ticket|card|receipt|id))\b/i.test(t) ? { line: pickOne(['Thank you.', 'Thanks, perfect.']) } : null),
   // Answering "What's your name?" / "Can I take your name?" with just the name
   (t, c) => {
-    if (!/\b(your name|take your name|name for the order|what name|spell that)\b/i.test(c.lastAi) || t.split(' ').length > 5 || /\b(my name|i'?m|im|me)\b/i.test(t) || isQuestion(t)) return null;
+    if (!/\b(your name|take your name|name for the order|what name|spell that|booking under)\b/i.test(c.lastAi) || t.split(' ').length > 5 || /\b(my name|i'?m|im|me)\b/i.test(t) || isQuestion(t)) return null;
     const first = t.match(/^([a-z][a-z'-]+)/i)?.[1];
     if (!first || /^(yes|no|ok|okay|it|its|sorry|um|my|the|a|card|cash|small|medium|large|here|to|for|please|thanks|thank|fine|good|coffee|tea|latte|water|sure|how|what|where|when|why|who|which|can|do|is)$/i.test(first)) return null;
+    const nm = t.split(' ').slice(0, 2).filter((w) => !/^(please|thanks)$/i.test(w)).map((w) => capFirst(w.toLowerCase())).join(' ');
+    if (/\bbooking|reservation|under\b/i.test(c.lastAi)) return { line: `Let me check… yes, ${nm}, I have your booking here!` };
     return { line: `Thank you, ${capFirst(first.toLowerCase())}!`, name: capFirst(first.toLowerCase()) };
   },
   // Phone numbers and emails
-  (t, c) => (/\b(number|email)\b/i.test(c.lastAi) && /\d{3,}|@/.test(t) ? { line: "Thank you, I've got that." } : null),
+  (t, c) => ((/\b(number|email)\b/i.test(c.lastAi) || /\bmy (phone |mobile )?(number|email)\b/i.test(t)) && /\d{3,}|@/.test(t) ? { line: "Thank you, I've got that." } : null),
   // Travel: "I'm flying to Toronto", "going to Dubai"
   (t) => {
     const m = t.match(/\b(?:flying|going|go|fly|travell?ing|heading|off) to ([A-Za-z][\w-]*(?: [A-Za-z][\w-]*){0,2})/i);
     const place = m && placeName(m[1]);
-    return place && !isQuestion(t) && !/^(the |work|school|bed|sleep|home|church|class|university|college|my |a |an )/i.test(place) ? { line: pickOne([`${capFirst(place)}, lovely!`, `Oh, ${place}! Nice.`]) } : null;
+    return place && !isQuestion(t) && !/^(the (?!philippines|netherlands|uk|usa|us|uae|maldives|united)|work|school|bed|sleep|home|church|class|university|college|my |a |an )/i.test(place) ? { line: pickOne([`${capFirst(place)}, lovely!`, `Oh, ${place}! Nice.`]) } : null;
   },
   // Staying with family / at a hotel
   (t, c) => (/where will you be staying|where are you staying/i.test(c.lastAi) && /\b(sister|brother|mother|mum|mom|father|dad|aunt|uncle|cousin|friend|family|parents)\b/i.test(t) ? { line: pickOne(['Oh, lovely, with family!', 'How nice!']) } : null),
@@ -317,7 +348,7 @@ const DETECTORS: Detector[] = [
   (t) => {
     const m = t.match(/\bi (?:really |also |usually |just |very much )?(?:like|love|enjoy|prefer) ([a-z][a-z ]{2,40}?)(?:[,.!]|$| because| but| and i| when| on| at the| very much| a lot)/i);
     const thing = m && strip(flip(m[1]));
-    if (!thing || STOP_LIKE.test(thing) || /^(to|you|your|it very|it a)$/.test(thing)) return null;
+    if (!thing || STOP_LIKE.test(thing) || /^(to|you|your|it very|it a)$/.test(thing) || /^(my|your|the|this) (company|job|team|school|office|work)$/i.test(thing)) return null;
     const ask = /cook/.test(thing)
       ? "What's your best dish?"
       : /movie|film|series|tv/.test(thing)
@@ -376,12 +407,13 @@ function echoes(t: string, ctx: { business: boolean; scene: string; lastAi: stri
   // Short answer to a service question: "oat milk" → "Oat milk, perfect!"
   if (
     SERVICE.includes(ctx.scene) && ctx.scene !== 'doctor' && words <= 6 && /\?/.test(ctx.lastAi) && !isQuestion(t) &&
-    !/\b(thank|thanks|cheers|hi|hello|hey|bye|sorry|um|hmm)\b/i.test(t) &&
+    !/\b(thank|thanks|cheers|hi|hello|hey|bye|sorry|um|hmm|is|are|was|good|fine|great|works?)\b/i.test(t) &&
     (/^(to go|for here|take ?away)\b/i.test(t) || !/^(i|i'?m|my|it|it'?s|we|he|she|they|here|there|at|for|to|in|because|so|but|and|the|no|not|yes|yeah|maybe|well)\b/i.test(t))
   ) {
     let said = strip(t).replace(/\s+(please|yes|thanks|thank you)$/i, '').replace(/^(yes|yeah|ok|okay),? /i, '');
     if (/^here$/i.test(said) && /for here|to go/i.test(ctx.lastAi)) said = 'for here';
-    return [{ line: `${capFirst(said)}, ${pickOne(SHORT_OK)}` }];
+    if (/^money back$/i.test(said)) return [{ line: 'A refund, no problem.', weak: true }];
+    return [{ line: `${capFirst(said)}, ${pickOne(SHORT_OK)}`, weak: true }];
   }
   return [];
 }
@@ -437,6 +469,12 @@ const ANSWERS: Ans[] = [
   { scenes: ['rent'], re: /\bparking|furnished|furniture|balcony|metro|bus|shops?\b/i, a: ["Yes, it's furnished, and there's a metro station five minutes away."] },
   { scenes: ['rent'], re: /\bpets?|cat|dog\b/i, a: ['Small pets are OK.'] },
   { scenes: ['rent'], re: /\bwhen can i (move|see|visit)|available\b/i, a: ["It's available from the first of next month."] },
+  // Everyday requests
+  { scenes: ['hotel', 'coffee', 'restaurant', 'airport'], re: /\b(wifi|wi-fi|password|internet)\b/i, a: ['The Wi-Fi is free! The password is on your card: sunshine123.'] },
+  { scenes: ['hotel'], re: /\btowels?\b/i, a: ["Of course, I'll send fresh towels to your room."] },
+  { scenes: ['hotel'], re: /\btaxi\b/i, a: ['Sure, I can call a taxi for you. It takes about ten minutes.'] },
+  { scenes: ['directions'], re: /\bleft or right\b/i, a: ['Turn left at the bank, then it’s on your right.'] },
+  { scenes: ['directions'], re: /\bhow (many|much) (minutes?|time)|how long\b/i, a: ['About ten minutes on foot.'] },
   // Restaurant extras
   { scenes: ['restaurant'], re: /\bsoup of the day|today'?s special|special\b/i, a: ["Today it's a creamy tomato soup. It's really good!"] },
   { scenes: ['restaurant'], re: /\bpay separately|separate (bills?|checks?)\b/i, a: ["Of course! I'll bring separate bills."] },
@@ -456,7 +494,7 @@ const ANSWERS: Ans[] = [
   { scenes: ['phone'], re: /\bhow much|price|cost\b/i, a: ["It's eighty dollars, and you can pay on the day."] },
   { scenes: ['phone'], re: /\bhow long\b/i, a: ['It takes about forty-five minutes.'] },
   { scenes: ['phone'], re: /\bwhere|address|parking\b/i, a: ["We're at 24 King Street, next to the bank. There's free parking behind the building."] },
-  { scenes: ['phone'], re: /\bwhat time|when|available|free\b/i, a: ['We have a free slot on Thursday at three. Does that work for you?'] },
+  { scenes: ['phone'], re: /\bwhat time|when|available|free\b/i, a: ['On {day} we have two thirty or four o’clock. Which is better for you?'] },
   // First day at work
   { scenes: ['workday'], re: /\b(bathroom|toilet|restroom|washroom)\b/i, a: ["It's down the hall, on the right."] },
   { scenes: ['workday'], re: /\b(kitchen|coffee|printer|my desk|desk|meeting room)\b/i, a: ["It's just over there, next to the windows."] },
@@ -561,6 +599,9 @@ function guessAnswer(q: string, scene: string): string {
 
 function isQuestion(t: string) {
   if (/^you (like|have|live|work|from|know|want|go|speak|eat|cook|play|watch|married|busy|ok)\b/i.test(t) && t.split(' ').length <= 6) return true;
+  // A1: "hospital where", "toilet where", "what time we finish", "how many minute"
+  if (/\b(where|how much|what time)\s*\??$/i.test(t) && t.split(' ').length <= 4) return true;
+  if (/^(have|has)\b(?! (you|they|we|it|he|she|i|there|anyone|everyone)\b)/i.test(t)) return /\?\s*$/.test(t);
   return /\?\s*$/.test(t) || /^(what|where|when|why|how|who|which|do|does|did|are|is|can|could|would|will|have|has)\b/i.test(t);
 }
 
@@ -581,9 +622,11 @@ export const sentences = (t: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-function answer(t: string, scene: string, lastAi: string): string | null {
+const REQUEST = /\b(wifi|wi-fi|password|toilet|bathroom|restroom|washroom|menu|the bill|bill please|parking|towels?|taxi|map|metro|bus stop|left or right)\b/i;
+
+function answer(t: string, scene: string, lastAi: string, userLines: string[] = []): string | null {
   const ordering = ORDER_SCENES.includes(scene);
-  const qs = sentences(t).filter((s) => isQuestion(s) || BOUNCE.test(s) || (ordering && ORDERING.test(s)));
+  const qs = sentences(t).filter((s) => isQuestion(s) || BOUNCE.test(s) || (ordering && ORDERING.test(s)) || (REQUEST.test(s) && s.split(' ').length <= 4));
   if (!qs.length) return null;
   const q = qs[qs.length - 1];
   const lastAiQ = sentences(lastAi).filter((x) => x.endsWith('?')).pop() ?? lastAi;
@@ -591,7 +634,11 @@ function answer(t: string, scene: string, lastAi: string): string | null {
   const hit =
     ANSWERS.find((a) => a.scenes?.includes(scene) && a.re.test(target)) ??
     ANSWERS.find((a) => !a.scenes && a.re.test(target));
-  if (hit) return pickOne(hit.a).replace('$1', (target.match(/\b(pool|gym|parking|spa)\b/i)?.[1] ?? 'it').toLowerCase());
+  const day = [...userLines].reverse().map((u) => u.match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow)\b/i)?.[1]).find(Boolean);
+  if (hit)
+    return pickOne(hit.a)
+      .replace('$1', (target.match(/\b(pool|gym|parking|spa)\b/i)?.[1] ?? 'it').toLowerCase())
+      .replace('{day}', day ? capFirst(day.toLowerCase()) : 'Thursday');
   if (BOUNCE.test(q) && /\b(fine|good|well|great|ok|okay|not bad)\b/i.test(t) && t.split(' ').length <= 9) return pickOne(["I'm very well, thank you for asking!", "I'm good, thanks!"]);
   if (BOUNCE.test(q)) return pickOne(['Me? Pretty similar, actually!', 'Me? Hmm, about the same as you!']);
   return isQuestion(q) ? guessAnswer(q, scene) : null;
@@ -602,6 +649,104 @@ function answer(t: string, scene: string, lastAi: string): string | null {
 /* ------------------------------------------------------------------ */
 
 /** Only truly stuck lines ("um", "I don't know") should get the "easy question" rescue. */
+/* ------------------------------------------------------------------ */
+/* Learner asks for help: repeat, slower, "what does X mean?"          */
+/* ------------------------------------------------------------------ */
+
+const MEANINGS: Record<string, string> = {
+  breakfast: 'the first meal of the day, in the morning',
+  reservation: 'when you book a room or a table before you come',
+  booking: 'when you reserve a room, table or appointment before you come',
+  receipt: 'the small paper that shows what you paid',
+  refund: 'when the shop gives your money back',
+  exchange: 'when you give something back and take a different one',
+  luggage: 'your bags and suitcases',
+  aisle: 'the seat next to the walkway, not the window',
+  boarding: 'getting on the plane',
+  purpose: 'the reason, why you are doing something',
+  deposit: 'money you pay first, and get back later',
+  commute: 'your trip from home to work',
+  strengths: 'the things you are good at',
+  strength: 'something you are good at',
+  weakness: 'something you are not so good at yet',
+  achieved: 'did successfully',
+  achieve: 'do something successfully',
+  responsibilities: 'the jobs and duties you are in charge of',
+  appointment: 'a time you book to see someone, like a doctor or hairdresser',
+  allergies: 'foods or things that make your body sick, like nuts',
+  allergy: 'a food or thing that makes your body sick, like nuts',
+  prescription: 'a paper from the doctor so you can get medicine',
+  medicine: 'pills or syrup that help you get better',
+  symptoms: 'signs that you are sick, like a fever or a cough',
+  deadline: 'the last day something must be finished',
+  budget: 'the amount of money you can spend',
+  agenda: 'the list of things to talk about in a meeting',
+  proposal: 'a plan or offer you suggest to someone',
+  volume: 'how many you want to buy',
+  guarantee: 'a promise that something will happen',
+  replacement: 'a new one to take the place of the broken one',
+  competitors: 'other companies that sell the same thing',
+  salary: 'the money you get for your job',
+  raise: 'more money for the same job',
+  view: 'what you can see from the window',
+  recommendation: 'an idea for a good place or thing to try',
+  checking: 'giving your bags to the airline',
+  'check in': 'giving your bags to the airline, or arriving at the hotel',
+  dessert: 'something sweet after the meal, like cake',
+  separately: 'each person pays for their own food',
+  stuck: 'not able to move forward',
+  blocking: 'stopping you from moving forward',
+  update: 'the newest news about your work',
+};
+
+const HELP_REPEAT = /\b(repeat|say (it|that) again|again,? please|one more time|didn'?t (catch|hear|get) (that|it|you)|don'?t understand|do not understand|didn'?t understand|what do you mean|what did you say|pardon( me)?|sorry\??$|come again)\b/i;
+const HELP_SLOW = /\b(slow(ly|er)?|too fast|speak slow)\b/i;
+
+/** Easier wording for a scene question, so "repeat" isn't the same hard sentence again. */
+function simpler(q: string): string {
+  return q
+    .replace(/^What is the purpose of your visit\?/i, 'Why are you visiting? For a holiday, or for work?')
+    .replace(/^How many bags are you checking in\?/i, 'How many big bags do you have?')
+    .replace(/^What are your biggest strengths\?/i, 'What are you good at?')
+    .replace(/^What is one weakness you are working on\?/i, 'What is something you want to do better?')
+    .replace(/^What have you achieved this year\?/i, 'What good things did you do at work this year?')
+    .replace(/^What extra responsibilities would you take on\?/i, 'What new jobs can you do for the team?')
+    .replace(/^Would you like a room with a view, or a quiet room\?/i, 'Do you want a room with a nice view, or a quiet room?')
+    .replace(/^Do you need a taxi or a restaurant recommendation\?/i, 'Do you need a taxi? Or a good restaurant?')
+    .replace(/^Can I help you with your luggage\?/i, 'Can I help you carry your bags?')
+    .replace(/^How long have you felt like this\?/i, 'When did it start?')
+    .replace(/^Are you walking, or taking the bus\?/i, 'Are you walking? Or taking the bus?')
+    .replace(/^Where do you see yourself in five years\?/i, 'What job do you want in five years?')
+    .replace(/^Tell me about a problem you solved at work\./i, 'Can you tell me about a time you fixed a problem at work?')
+    .replace(/^Is anything blocking you right now\?/i, 'Is there a problem stopping your work?');
+}
+
+/** Replies when the learner asks for help instead of answering. */
+export function helpReply(text: string, lastAiQ: string, lastAi = ''): string | null {
+  const t = clean(text);
+  // Drop Chatty's short reaction ("Walk, perfect!") and keep the real content.
+  const parts = sentences(lastAi);
+  while (parts.length > 1 && parts[0].split(' ').length <= 5 && !/\?$/.test(parts[0])) parts.shift();
+  const again = parts.length > 1 ? `${parts.slice(0, -1).join(' ')} ${simpler(parts[parts.length - 1])}` : lastAiQ ? simpler(lastAiQ) : '';
+  if (t.split(' ').length > 10) return null;
+  const word =
+    t.match(/\bwhat (?:does|is|do|mean|means)\s+(?:the word\s+|it\s+)?["']?([a-z][a-z -]*?)["']?\s*(?:mean|means)?\??$/i)?.[1] ??
+    t.match(/\bwhat (?:is the )?meaning of\s+["']?([a-z][a-z -]*?)["']?\??$/i)?.[1] ??
+    t.match(/^(?:what\s+)?([a-z]+)\s+(?:mean|means|meaning)\??$/i)?.[1];
+  if (word) {
+    const w = word.toLowerCase().trim();
+    const meaning = MEANINGS[w] ?? MEANINGS[w.replace(/s$/, '')];
+    if (meaning) return `Good question! "${capFirst(w)}" means ${meaning}. ${lastAiQ ? simpler(lastAiQ) : ''}`.trim();
+    if (/\b(mean|meaning)\b/i.test(t)) return `Hmm, it's a bit hard to explain! Let me say it another way. ${lastAiQ ? simpler(lastAiQ) : ''}`.trim();
+  }
+  if (HELP_SLOW.test(t)) return `Of course! I'll go slowly. ${again || 'Take your time.'}`;
+  if (HELP_REPEAT.test(t) && !/\b(i understand)\b/i.test(t)) return `Sure! ${again || 'Take your time.'}`;
+  return null;
+}
+
+/** Encouragement when the learner is down on their English. */
+export const SELF_DOUBT = /\bmy english (is )?(not|isn'?t|very|so)? ?(good|bad|poor|weak|terrible)\b|\bi (can'?t|cannot|don'?t) speak english (well|good)|\bsorry (for|about) my english\b/i;
+
 export const STUCK = /^(um+|uh+|erm+|hmm+|er+|i don'?t know|i do not know|no idea|not sure|i'?m not sure|sorry\??|pardon\??|what\??|huh\??|\.\.\.)[.!?]*$/i;
 
 /** Goodbyes end the chat warmly instead of asking another question. */
@@ -618,6 +763,8 @@ export interface Understanding {
   bounce: string | null;
   farewell: boolean;
   name?: string;
+  /** Ask the last question again (e.g. the learner spelled their name instead of giving a number). */
+  repeat?: boolean;
 }
 
 /** Personal questions worth bouncing back, with the topic regex that shows the learner already said it. */
@@ -639,8 +786,10 @@ const BOUNCE_BACK: [RegExp, RegExp][] = [
 export function understand(text: string, scene: string, lastAi: string, business: boolean, userLines: string[] = []): Understanding {
   const t = clean(text);
   const body = t.replace(/\s*(what|how) about you\??\s*$/i, '').replace(/\s*and you\??\s*$/i, '');
-  const es = echoes(body, { business, scene, lastAi });
-  let ans = answer(t, scene, lastAi);
+  let es = echoes(body, { business, scene, lastAi });
+  let ans = answer(t, scene, lastAi, userLines);
+  // "Wifi password, perfect! The password is…" → just answer.
+  if (ans) es = es.filter((e) => !e.weak);
   // "One latte, coming right up!" already covers it; don't add "Sure, coming right up!" too.
   if (es.length && ans && ORDER_REPLIES.includes(ans)) ans = null;
   const q = sentences(t).filter(isQuestion).pop() ?? '';
@@ -653,6 +802,7 @@ export function understand(text: string, scene: string, lastAi: string, business
     bounce: bb && !said && !business ? pickOne(['What about you?', 'And you?', 'How about you?']) : null,
     farewell: FAREWELL.test(t),
     name: es.find((e) => e.name)?.name,
+    repeat: es.some((e) => e.repeat),
   };
 }
 
@@ -661,8 +811,8 @@ export function understand(text: string, scene: string, lastAi: string, business
 /* ------------------------------------------------------------------ */
 
 export type SceneKind = 'service' | 'social' | 'business' | 'playful' | 'fun';
-const NEG = /\b(hurts?|pain|aches?|fever|vomit\w*|bad|terrible|awful|horrible|problem|problems|broken|damaged|late|delay(ed)?|wrong|too (small|big|expensive|far|long|short)|expensive|far|lost|sick|ill|tired|difficult|hard|can'?t|cannot|couldn'?t|not working|doesn'?t work|didn'?t work|worried|sad|traffic|unfortunately|sorry|missed|failed|angry|upset|stressful|boring)\b/i;
-const POS = /\b(great|good|like|love|loved|nice|fun|happy|amazing|beautiful|excited|delicious|perfect|interesting|enjoy(ed)?|wonderful|fantastic|cool|lovely|best|brilliant|awesome)\b/i;
+const NEG = /\b(hole|stain|torn|ripped|hurts?|pain|aches?|fever|vomit\w*|bad|terrible|awful|horrible|problem|problems|broken|damaged|late|delay(ed)?|wrong|too (small|big|expensive|far|long|short)|expensive|far|lost|sick|ill|tired|difficult|(?:was|is|so|very|really|too) hard|hard (time|day|week|year)|can'?t|cannot|couldn'?t|not working|doesn'?t work|didn'?t work|worried|sad|traffic|unfortunately|sorry|missed|failed|angry|upset|stressful|boring)\b/i;
+const POS = /\b(work great|hard[- ]?working|great|good|like|love|loved|nice|fun|happy|amazing|beautiful|excited|delicious|perfect|interesting|enjoy(ed)?|wonderful|fantastic|cool|lovely|best|brilliant|awesome)\b/i;
 
 const MOOD: Record<SceneKind | 'warm' | 'witty' | 'dramatic' | 'direct' | 'doctor', { pos: string[]; neg: string[]; neutral: string[] }> = {
   warm: { pos: ['Oh, nice!', 'Aw, I love that!', 'That sounds great!'], neg: ['Oh no, sorry to hear that.', "Ah, that's not great.", 'Oh dear!'], neutral: ['I see.', 'Ah, OK.', 'Mm, I see.', 'Right, got it.'] },
@@ -678,7 +828,9 @@ const MOOD: Record<SceneKind | 'warm' | 'witty' | 'dramatic' | 'direct' | 'docto
 };
 
 /** Pick a reaction that matches the mood of what was said (no more "I love that!" to bad news). */
-export function moodReaction(text: string, vibe: string, kind: SceneKind, avoid?: string, scene?: string): string {
+export function moodReaction(rawText: string, vibe: string, kind: SceneKind, avoid?: string, scene?: string): string {
+  // "I work very hard" is a good thing, not a problem.
+  const text = rawText.replace(/\b(work\w*|study\w*|train\w*) (very |so |really )?hard\b/gi, 'work great');
   const negated = /\bnot (bad|good|great|nice|fun|happy|interesting)\b/i.test(text);
   const neg = (NEG.test(text) && !/\bnot (bad|a problem)\b/i.test(text)) || (negated && !/\bnot bad\b/i.test(text));
   const pos = !neg && POS.test(text);
