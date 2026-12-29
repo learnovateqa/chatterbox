@@ -140,22 +140,35 @@ export class WebSpeechOutput implements SpeechOutput {
       if (!hasWebSpeechOutput()) return resolve();
       const synth = window.speechSynthesis;
       synth.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang;
-      u.rate = rate;
+      // One sentence at a time: real pauses between sentences sound more human,
+      // and Chrome no longer cuts off long replies.
+      const parts = text.match(/[^.!?…]+[.!?…]+["')\]]*|[^.!?…]+$/g)?.map((p) => p.trim()).filter(Boolean) ?? [text];
       const voice = pickVoice(lang);
-      if (voice) u.voice = voice;
+      let left = parts.length;
+      let finished = false;
       const done = () => {
+        if (finished) return;
+        finished = true;
         this.speaking = false;
         resolve();
       };
-      u.onend = done;
-      u.onerror = done;
+      parts.forEach((p) => {
+        const u = new SpeechSynthesisUtterance(p);
+        u.lang = lang;
+        // Questions lift a touch, like people do; everything else stays relaxed.
+        u.rate = rate * (p.endsWith('?') ? 1 : 0.97);
+        u.pitch = p.endsWith('?') ? 1.06 : p.endsWith('!') ? 1.04 : 1;
+        if (voice) u.voice = voice;
+        u.onend = u.onerror = () => {
+          left -= 1;
+          if (left <= 0) done();
+        };
+        synth.speak(u);
+      });
       this.speaking = true;
       this.t0 = performance.now();
-      synth.speak(u);
       // Safety net: some engines never fire onend.
-      window.setTimeout(() => this.speaking && done(), 2500 + text.length * 120 / rate);
+      window.setTimeout(done, 2500 + (text.length * 120) / rate + parts.length * 400);
     });
   }
 

@@ -4,6 +4,7 @@ import type { ChatLine, PromptContext } from './prompts';
 import { BANKS } from './offlineBank';
 import { computeStats, tokenize } from '../lib/stats';
 import { aiTask } from './openaiClient';
+import { curveballReaction, fullerAnswer, suggestReplies } from './offlineHints';
 import { alreadyAnswered, helpReply, isBounce, topicAsked, moodReaction, sentences, STUCK, understand, type SceneKind } from './offlineSmart';
 
 const SERVICE_SCENES = ['coffee', 'airport', 'hotel', 'restaurant', 'shopping', 'directions', 'phone', 'rent', 'doctor'];
@@ -245,14 +246,18 @@ export class OfflineEngine implements ConversationEngine {
     return null;
   }
 
-  async curveball(): Promise<TurnResult> {
+  async curveball(_history: Message[] = [], event = ''): Promise<TurnResult> {
     await wait(400);
+    if (this.prefs.targetLang === 'en' && event) return { reply: curveballReaction(event, this.business), correction: null };
     const c = this.fresh(this.bank.curveball);
     return { reply: c[0], translation: this.gloss(c[1]), correction: null };
   }
 
-  async hints(): Promise<Hint[]> {
+  async hints(history: Message[] = []): Promise<Hint[]> {
     await wait(250);
+    // English: real answers to the question Chatty just asked.
+    const lastAi = [...history].reverse().find((m) => m.role === 'ai')?.text;
+    if (this.prefs.targetLang === 'en' && lastAi) return suggestReplies(lastAi, this.beginner).map((phrase) => ({ phrase, translation: '' }));
     const source = this.business && this.bank.businessHints ? this.bank.businessHints : this.bank.hints;
     const pool = [...source].sort(() => Math.random() - 0.5).slice(0, 3);
     return pool.map(([phrase, en]) => ({ phrase, translation: this.prefs.targetLang === 'en' ? '' : en }));
@@ -263,18 +268,36 @@ export class OfflineEngine implements ConversationEngine {
     const stats = computeStats(history);
     const corrections = history.map((m) => m.correction).filter(Boolean) as Correction[];
     const upgrades: VocabUpgrade[] = corrections.slice(0, 3).map((c) => ({ instead: c.original, try: c.upgrade, translation: c.explanation }));
+    // Very short answers → show a fuller way to say the same thing.
+    if (this.prefs.targetLang === 'en')
+      history.forEach((m, i) => {
+        if (upgrades.length >= 3 || m.role !== 'user' || tokenize(m.text).length > 3) return;
+        const q = [...history.slice(0, i)].reverse().find((x) => x.role === 'ai')?.text ?? '';
+        const full = fullerAnswer(q, m.text);
+        if (full && !upgrades.some((u) => u.try === full)) upgrades.push({ instead: m.text, try: full, translation: 'Say a little more: a full sentence, plus one detail.' });
+      });
     for (const [phrase, en] of this.business && this.bank.businessHints ? this.bank.businessHints : this.bank.hints) {
       if (upgrades.length >= 3) break;
       upgrades.push({ instead: '—', try: phrase, translation: en });
     }
     const first = corrections[0];
+    const userMsgs = history.filter((m) => m.role === 'user');
+    const avg = userMsgs.length ? userMsgs.reduce((n, m) => n + tokenize(m.text).length, 0) / userMsgs.length : 0;
+    const askedBack = userMsgs.some((m) => /\?|^(what|where|when|why|how|do|does|did|are|is|can|could|would)\b|\b(and you|what about you|how about you)\b/i.test(m.text.trim()));
+    const habit = this.prefs.targetLang !== 'en' || first
+      ? null
+      : avg < 4
+        ? { pattern: 'Say a little more', example: '"Two bags." → "Two bags, and one small bag for the plane."', tip: 'Your answers were short. Try a full sentence plus one detail each time.' }
+        : !askedBack
+          ? { pattern: 'Ask a question back', example: '"I\'m from Manila. What about you?"', tip: 'Real conversations go both ways. After you answer, ask Chatty something.' }
+          : { pattern: 'Add a reason', example: '"I like it here, because the people are friendly."', tip: 'Great answers! Next time, add "because…" to explain why.' };
     return {
       ...stats,
       bestLine: stats.turns ? heuristicBest(history) : null,
       upgrades,
       focus: first
         ? { pattern: 'Watch this habit', example: `${first.original} → ${first.upgrade}`, tip: first.explanation }
-        : {
+        : habit ?? {
             pattern: 'Stretch your answers',
             example: 'Answer + reason + question back',
             tip: 'Next time, try giving a reason for each answer and then bouncing a question back.',

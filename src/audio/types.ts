@@ -33,7 +33,7 @@ export interface SpeechInput {
 
 /** Text-to-speech provider. */
 export interface SpeechOutput {
-  readonly kind: 'webspeech' | 'openai';
+  readonly kind: 'webspeech' | 'openai' | 'gemini';
   speak(text: string, lang: string, rate: number): Promise<void>;
   cancel(): void;
   level(): number;

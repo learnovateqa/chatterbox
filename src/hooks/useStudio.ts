@@ -105,7 +105,7 @@ export function useStudio(prefs: Preferences, ai: boolean, openai: boolean): Stu
       audio.current?.input?.cancel();
       audio.current?.output.cancel();
     };
-  }, [openai]);
+  }, [openai, ai]);
 
   useEffect(() => {
     alive.current = true;

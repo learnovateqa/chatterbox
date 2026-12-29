@@ -76,8 +76,13 @@ export class WhisperInput implements SpeechInput {
 }
 
 /** Plays OpenAI TTS audio with real level metering; falls back to Web Speech on failure. */
+type Fetcher = (text: string, signal: AbortSignal, lang: string) => Promise<Blob>;
+
 export class OpenAITTSOutput implements SpeechOutput {
-  readonly kind = 'openai' as const;
+  constructor(
+    private fetcher: Fetcher = (t, s) => speech(t, s),
+    readonly kind: 'openai' | 'gemini' = 'openai',
+  ) {}
   private audio: HTMLAudioElement | null = null;
   private ctx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
@@ -90,7 +95,7 @@ export class OpenAITTSOutput implements SpeechOutput {
     this.cancel();
     this.abort = new AbortController();
     try {
-      const url = URL.createObjectURL(await speech(text, this.abort.signal));
+      const url = URL.createObjectURL(await this.fetcher(text, this.abort.signal, lang));
       const audio = new Audio(url);
       audio.playbackRate = rate; // preservesPitch is on by default
       this.audio = audio;

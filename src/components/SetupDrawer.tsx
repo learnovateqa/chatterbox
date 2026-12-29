@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { sayQuick, voicesFor } from '../audio';
+import { GEMINI_VOICES, geminiVoice, geminiVoiceResting, sayQuick, setGeminiVoice, voicesFor } from '../audio';
+import { geminiSpeech } from '../audio/geminiAudio';
 import { ArrowRight, Sparkles, KeyRound, Loader2, Check, Play } from 'lucide-react';
 import { keyStore, validateKey } from '../ai/openaiClient';
 import type { Backend } from '../hooks/useBackend';
@@ -173,7 +174,7 @@ export function SetupDrawer({ open, prefs, onChange, onClose, onStart, inSession
           </div>
         </section>
 
-        <VoicePicker prefs={prefs} onChange={onChange} />
+        <VoicePicker prefs={prefs} onChange={onChange} backend={backend} />
 
         <section>
           <h3 className="eyebrow mb-3">Look</h3>
@@ -306,7 +307,7 @@ function AiEngine({ backend, onKeyChange }: { backend: Backend | null; onKeyChan
             <p className="text-sm leading-relaxed">
               Chatty is in <b>basic mode</b>: it uses ready-made replies, so it can’t really understand everything you say.
               <br />
-              <b>Turn on smart AI for free</b> in about 2 minutes:
+              <b>Turn on smart AI and a natural, human-sounding voice for free</b> in about 2 minutes:
             </p>
             <ol className="text-sm space-y-2 list-none">
               <li className="flex gap-2">
@@ -380,7 +381,56 @@ function AiEngine({ backend, onKeyChange }: { backend: Backend | null; onKeyChan
 
 const SAMPLE = "Hi! I'm Chatty. Let's practise speaking together. How was your day?";
 
-function VoicePicker({ prefs, onChange }: { prefs: Preferences; onChange: (p: Partial<Preferences>) => void }) {
+/** Free human-sounding voice from Google, when a Google key is saved. */
+function NaturalVoice({ lang, speed }: { lang: string; speed: number }) {
+  const [voice, setVoice] = useState(geminiVoice());
+  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const test = async () => {
+    setState('loading');
+    try {
+      const blob = await geminiSpeech(SAMPLE, new AbortController().signal, lang);
+      const a = new Audio(URL.createObjectURL(blob));
+      a.playbackRate = speed;
+      await a.play();
+      setState('idle');
+    } catch {
+      setState('error');
+    }
+  };
+  return (
+    <div className="rounded-2xl border border-[rgb(var(--line))] p-3 mb-3">
+      <div className="text-sm font-semibold mb-1">🎙️ Natural voice (free with your Google key)</div>
+      <div className="flex gap-2">
+        <select
+          className="field appearance-none cursor-pointer"
+          value={voice}
+          onChange={(e) => {
+            setVoice(e.target.value);
+            setGeminiVoice(e.target.value);
+            void test();
+          }}
+          aria-label="Natural voice"
+        >
+          {GEMINI_VOICES.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.label}
+            </option>
+          ))}
+        </select>
+        <button className="btn-ghost h-11 shrink-0" onClick={() => void test()} disabled={state === 'loading'} aria-label="Test natural voice">
+          {state === 'loading' ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} Test
+        </button>
+      </div>
+      <p className="text-[11px] text-muted leading-relaxed mt-2">
+        {state === 'error' || geminiVoiceResting()
+          ? 'The free natural voice is resting (Google’s daily free limit). Chatty uses the device voice below until tomorrow.'
+          : 'Chatty speaks with this human-sounding voice. Google’s free plan has a daily limit; after that, Chatty uses the device voice below until the next day.'}
+      </p>
+    </div>
+  );
+}
+
+function VoicePicker({ prefs, onChange, backend }: { prefs: Preferences; onChange: (p: Partial<Preferences>) => void; backend: Backend | null }) {
   const lang = speechLang(prefs);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => voicesFor(lang));
   useEffect(() => {
@@ -397,6 +447,10 @@ function VoicePicker({ prefs, onChange }: { prefs: Preferences; onChange: (p: Pa
   return (
     <section>
       <h3 className="eyebrow mb-3">Chatty’s voice</h3>
+      {backend === 'gemini' && <NaturalVoice lang={lang} speed={prefs.speed} />}
+      {backend === 'byok' || backend === 'server' ? (
+        <p className="text-[11px] text-muted leading-relaxed mb-2">🎙️ Chatty speaks with OpenAI’s natural voice. The device voice below is only used as a backup.</p>
+      ) : null}
       <div className="flex gap-2">
         <select
           className="field appearance-none cursor-pointer"
@@ -419,7 +473,12 @@ function VoicePicker({ prefs, onChange }: { prefs: Preferences; onChange: (p: Pa
         </button>
       </div>
       <p className="text-[11px] text-muted leading-relaxed mt-2">
-        Voices come from your device, and ⭐ ones sound the most natural. Robotic? On a computer, open Chatterbox in <b>Microsoft Edge</b> for its free
+        {backend !== 'gemini' && backend !== 'byok' && backend !== 'server' && (
+          <>
+            <b>Want a human-sounding voice for free?</b> Add your free Google key in “Chatty’s brain” below.{' '}
+          </>
+        )}
+        Device voices: ⭐ ones sound the most natural. Robotic? On a computer, open Chatterbox in <b>Microsoft Edge</b> for its free
         “Natural” voices. On iPhone, go to Settings → Accessibility → Spoken Content → Voices → English and download an <b>Enhanced</b> voice. On Android,
         install <b>Speech Recognition &amp; Synthesis by Google</b>.
       </p>

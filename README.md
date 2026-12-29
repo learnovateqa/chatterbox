@@ -24,7 +24,8 @@ Without a key, Chatty uses ready-made practice replies (basic mode). For real co
 - Calls go from the browser straight to Google's OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai`), so this works on GitHub Pages.
 - When the key is saved, the app picks a fast Flash / Flash-Lite model the key can use and remembers it.
 - If a call fails, for example because the daily free limit is used up, that turn falls back to a practice reply and a gentle notice is shown.
-- Speech recognition and the voice stay in the browser.
+- **A natural, human-sounding voice for free:** the same key also gives Chatty Google's Gemini text-to-speech voice, with the chosen accent. Learners can pick from 6 voices in Settings. Google's free plan has a daily limit; once it's reached, Chatty uses the device voice until the next day.
+- Speech recognition stays in the browser.
 - Google may use free-tier conversations to improve its products. The app says so next to the key box.
 
 ### Full AI mode (OpenAI)
@@ -81,6 +82,7 @@ If TTS fails, playback falls back to `speechSynthesis` automatically.
   - It opens even without internet; voice and AI features still need a connection.
 - **📈 Progress:** first sessions vs latest ones (words per answer, sentences with nothing to fix, different words), a chart of the last 10 conversations, mistakes that keep coming back, and a suggestion to move up a level when you're ready. Each recap also says what went better than last time.
 - **Easier speaking:** hold the button, or tap once and tap again when you finish. Words appear live while you talk, and a friendly tip appears if nothing was heard.
+- **Basic-mode helpers:** the 🛟 Lifeline suggests three answers to the question Chatty just asked (simple, natural, stretch), the 🎲 Curveball gets a reaction to what actually happened, and the recap shows fuller versions of very short answers.
 - **Choose Chatty's voice:** pick any voice installed on the device and test it. The best-sounding ones are marked ⭐ and novelty voices are hidden. Settings also explains how to get more natural voices (Edge's "Natural" voices, Enhanced voices on iPhone).
 - **Light, dark or Auto:** Auto follows the device's own setting, the ☀️/🌙 button switches instantly, and the choice is in Settings → Look.
 - **A first-visit welcome** and a **🔥 daily streak** with conversation, minute and flashcard counts.
