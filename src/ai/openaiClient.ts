@@ -204,3 +204,26 @@ export async function validateKey(k: string): Promise<{ ok: true } | { ok: false
     return { ok: false, error: 'Could not reach OpenAI. Check your connection.' };
   }
 }
+
+/** One-off JSON request with the learner's own key (used by speaking-test feedback). */
+export async function aiJson<T>(system: string, user: string): Promise<T> {
+  const k = keyStore.get();
+  if (!k) throw new Error('no key');
+  const gemini = providerOf(k) === 'gemini';
+  const r = await fetch(`${gemini ? GEMINI : API}/chat/completions`, {
+    method: 'POST',
+    headers: { ...auth(k), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: gemini ? geminiModel() : MODELS.chat,
+      temperature: 0.3,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    }),
+  });
+  if (!r.ok) await fail(r);
+  const data = (await r.json()) as { choices: { message: { content: string } }[] };
+  return parseJson<T>(data.choices[0]?.message?.content || '{}');
+}
