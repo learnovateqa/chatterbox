@@ -32,6 +32,7 @@ import { useInstallPrompt } from "./hooks/useInstallPrompt";
 import { Logo, Mascot } from "./components/Logo";
 import { SetupDrawer } from "./components/SetupDrawer";
 import { Studio } from "./components/Studio";
+import { PronunciationPractice } from './components/PronunciationPractice';
 import { TestPractice } from "./components/TestPractice";
 import { RecapModal } from "./components/RecapModal";
 import { sessionPoint, winsVsLastTime } from "./lib/progress";
@@ -64,6 +65,7 @@ export default function App() {
   const [firstVisit] = useState(() => storage.isFirstVisit());
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
+  const [pronOpen, setPronOpen] = useState(false);
   const [libraryTab, setLibraryTab] = useState<
     "cards" | "history" | "phrases" | "progress"
   >("cards");
@@ -255,6 +257,8 @@ export default function App() {
           basicMode={backend !== null && !smartAi(backend)}
           onOpenAi={openAiSettings}
         />
+      ) : pronOpen ? (
+        <PronunciationPractice accent={speechLang(prefs)} speed={prefs.speed} onClose={() => setPronOpen(false)} />
       ) : testOpen ? (
         <TestPractice
           accent={speechLang(prefs)}
@@ -398,24 +402,32 @@ export default function App() {
             )}
 
             {prefs.targetLang === "en" && (
-              <button
-                onClick={() => setTestOpen(true)}
-                className="mt-10 w-full text-left panel rounded-3xl px-5 py-4 flex items-center gap-4 hover:-translate-y-0.5 transition animate-fade-up"
-                style={{ animationDelay: ".19s" }}
-              >
-                <span className="text-3xl" aria-hidden>
-                  🇨🇦
-                </span>
-                <span>
-                  <span className="font-display text-lg font-semibold block">
-                    Speaking test practice
+              <div className="mt-10 grid sm:grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: ".19s" }}>
+                <button
+                  onClick={() => setTestOpen(true)}
+                  className="w-full text-left panel rounded-3xl px-5 py-4 flex items-center gap-4 hover:-translate-y-0.5 transition"
+                >
+                  <span className="text-3xl" aria-hidden>
+                    🇨🇦
                   </span>
-                  <span className="text-sm text-muted">
-                    8 timed tasks in the style of CELPIP Speaking, with feedback
-                    and sample answers →
+                  <span>
+                    <span className="font-display text-lg font-semibold block">Speaking test practice</span>
+                    <span className="text-sm text-muted">8 timed tasks in the style of CELPIP Speaking, with feedback and sample answers →</span>
                   </span>
-                </span>
-              </button>
+                </button>
+                <button
+                  onClick={() => setPronOpen(true)}
+                  className="w-full text-left panel rounded-3xl px-5 py-4 flex items-center gap-4 hover:-translate-y-0.5 transition"
+                >
+                  <span className="text-3xl" aria-hidden>
+                    🎯
+                  </span>
+                  <span>
+                    <span className="font-display text-lg font-semibold block">Say it right</span>
+                    <span className="text-sm text-muted">Pronunciation practice: listen, repeat, and see every word turn green →</span>
+                  </span>
+                </button>
+              </div>
             )}
 
             <div

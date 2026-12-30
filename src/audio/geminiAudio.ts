@@ -93,8 +93,21 @@ function wav(pcm: Uint8Array, rate = 24000): Blob {
   return new Blob([h.buffer, pcm], { type: 'audio/wav' });
 }
 
+// Replays (Listen again, practice sentences) reuse audio instead of spending the daily free limit.
+const cache = new Map<string, Blob>();
+
 /** Speak with Gemini TTS. Throws when unavailable, so the caller can use the device voice. */
 export async function geminiSpeech(text: string, signal: AbortSignal, lang = 'en-US'): Promise<Blob> {
+  const id = `${geminiVoice()}|${lang}|${text}`;
+  const hit = cache.get(id);
+  if (hit) return hit;
+  const blob = await fetchSpeech(text, signal, lang);
+  cache.set(id, blob);
+  if (cache.size > 60) cache.delete(cache.keys().next().value as string);
+  return blob;
+}
+
+async function fetchSpeech(text: string, signal: AbortSignal, lang: string): Promise<Blob> {
   const key = keyStore.get();
   if (!key || keyStore.provider() !== 'gemini') throw new Error('no gemini key');
   if (geminiVoiceResting()) throw new Error('daily voice limit reached');
